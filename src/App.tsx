@@ -4,7 +4,12 @@ import {
   ArrowLeft,
   ArrowRight,
   BedDouble,
+  Box,
   CalendarDays,
+  ChevronDown,
+  Info,
+  Layers,
+  X,
   Moon,
   Sun,
   Compass,
@@ -213,10 +218,27 @@ function InteriorView({
   onResetScene: () => void;
 }) {
   const [selectedFeature, setSelectedFeature] = useState<InteriorFeature | null>(null);
+  const [panel, setPanel] = useState<"floors" | "info" | null>(null);
+  const label = floor.id === 0 ? "G" : String(floor.id).padStart(2, "0");
 
   useEffect(() => {
     setSelectedFeature(null);
+    setPanel(null);
   }, [floor.id]);
+
+  // Escape closes whichever panel is open.
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setPanel(null);
+        setSelectedFeature(null);
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+
+  const toggle = (next: "floors" | "info") => setPanel((current) => (current === next ? null : next));
 
   return (
     <motion.main
@@ -230,80 +252,163 @@ function InteriorView({
         <InteriorScene
           floor={floor}
           resetSignal={resetSignal}
-          onFeatureSelect={setSelectedFeature}
+          onFeatureSelect={(feature) => {
+            setSelectedFeature(feature);
+            setPanel(null);
+          }}
         />
       </div>
       <div className="interior-vignette" />
 
-      <div className="interior-topline">
-        <span>{floor.level}</span>
-        <span className="interior-topline-rule" />
-        <span>3D ROOM EXPERIENCE</span>
-      </div>
-
-      <motion.section
-        className="interior-copy"
-        key={`copy-${floor.id}`}
-        initial={{ opacity: 0, y: 18 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.55, delay: 0.12 }}
-      >
-        <p className="eyebrow"><span className="eyebrow-mark" />{floor.tag}</p>
-        <h1>{floor.name}</h1>
-        <p className="interior-description">{floor.description}</p>
-        <div className="interior-instructions">
-          <span className="instruction-icon"><Compass size={13} /></span>
-          <span>DRAG TO EXPLORE <i /> SCROLL TO ZOOM</span>
-        </div>
-        {/* The rate belongs to the floor's title: under the copy on desktop,
-            folded into the title card on phones. */}
-        {floor.rate && <BookingPanel floor={floor} rate={floor.rate} />}
-      </motion.section>
-
-      {selectedFeature && (
-        <motion.aside
-          className="feature-card"
-          key={selectedFeature.id}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.25 }}
-          aria-live="polite"
-        >
-          <span className="feature-card-kicker"><Sparkles size={12} /> ROOM DETAIL</span>
-          <strong>{selectedFeature.name}</strong>
-          <span>{selectedFeature.note}</span>
-        </motion.aside>
-      )}
-
-      <button
-        className="interior-reset"
-        type="button"
-        title="Reset view"
-        onClick={() => {
-          setSelectedFeature(null);
-          onResetScene();
-        }}
-        aria-label="Reset interior camera"
-      >
-        <RotateCcw size={14} /> Reset view
+      <button className="room-back" type="button" onClick={onBack} aria-label="Back to the building">
+        <ArrowLeft size={15} strokeWidth={1.8} />
+        <span>Building</span>
       </button>
 
-      <div className="interior-bottom-controls">
+      {/* Right-hand tools: floors, details, reset view. */}
+      <div className="room-tools" role="toolbar" aria-label="Room view tools">
         <button
-          className="back-building"
           type="button"
-          onClick={onBack}
-          aria-label="Back to 3D building"
-          title="Back to 3D building"
+          className={`room-tool${panel === "floors" ? " is-on" : ""}`}
+          onClick={() => toggle("floors")}
+          aria-label="Choose a floor"
+          aria-expanded={panel === "floors"}
+          title="Floors"
         >
-          <span className="back-building-icon"><ArrowLeft size={15} /></span>
-          <span>Back to 3D building</span>
+          <Layers size={22} strokeWidth={1.5} />
         </button>
-        <div className="interior-rail-wrap">
-          <FloorRail activeFloor={floor.id} onSelect={onSelectFloor} compact />
-        </div>
+        <button
+          type="button"
+          className={`room-tool${panel === "info" ? " is-on" : ""}`}
+          onClick={() => toggle("info")}
+          aria-label={`About ${floor.name}`}
+          aria-expanded={panel === "info"}
+          title="About this floor"
+        >
+          <Info size={22} strokeWidth={1.5} />
+        </button>
+        <button
+          type="button"
+          className="room-tool"
+          onClick={() => {
+            setSelectedFeature(null);
+            setPanel(null);
+            onResetScene();
+          }}
+          aria-label="Reset view"
+          title="Reset view"
+        >
+          <Box size={22} strokeWidth={1.5} />
+        </button>
       </div>
-      <div className="interior-image-credit">SELECT A DETAIL TO DISCOVER MORE</div>
+
+      {/* About this floor: story, rate and booking. */}
+      <AnimatePresence>
+        {panel === "info" && (
+          <motion.section
+            key="info"
+            className="room-info"
+            initial={{ opacity: 0, x: 16 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 16 }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+            aria-label={`About ${floor.name}`}
+          >
+            <button className="room-info-close" type="button" onClick={() => setPanel(null)} aria-label="Close">
+              <X size={16} />
+            </button>
+            <p className="eyebrow"><span className="eyebrow-mark" />{floor.tag}</p>
+            <h2>{floor.name}</h2>
+            <p className="room-info-text">{floor.description}</p>
+            <p className="room-info-detail">{floor.detail}</p>
+            {floor.rate && <BookingPanel floor={floor} rate={floor.rate} />}
+            <p className="room-info-hint">Drag to explore · Scroll to zoom · Tap a marker for details</p>
+          </motion.section>
+        )}
+      </AnimatePresence>
+
+      {/* Floor picker: the current floor, opening upward into all floors. */}
+      <div className={`room-floor${panel === "floors" ? " is-open" : ""}`}>
+        <AnimatePresence>
+          {panel === "floors" && (
+            <motion.ul
+              key="menu"
+              className="room-floor-menu"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 10 }}
+              transition={{ duration: 0.22 }}
+              role="listbox"
+              aria-label="Floors"
+            >
+              {[...floors].reverse().map((item) => {
+                const Icon = FLOOR_ICONS[item.id] ?? Layers;
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={item.id === floor.id}
+                      className={item.id === floor.id ? "is-current" : ""}
+                      onClick={() => {
+                        setPanel(null);
+                        onSelectFloor(item.id);
+                      }}
+                    >
+                      <span className="room-floor-num">{item.id === 0 ? "G" : String(item.id).padStart(2, "0")}</span>
+                      <span className="room-floor-name">{item.name.replace(/^The /, "")}</span>
+                      <Icon size={16} strokeWidth={1.5} />
+                    </button>
+                  </li>
+                );
+              })}
+            </motion.ul>
+          )}
+        </AnimatePresence>
+        <button
+          type="button"
+          className="room-floor-card"
+          onClick={() => toggle("floors")}
+          aria-expanded={panel === "floors"}
+          aria-label={`${floor.name}, ${floor.level}. Choose another floor`}
+        >
+          <span className="room-floor-icon"><Layers size={26} strokeWidth={1.4} /></span>
+          <span className="room-floor-copy">
+            <strong>{floor.name}</strong>
+            <span>
+              {floor.level}
+              {floor.rate && (
+                <>
+                  {" · "}from <b>{formatRate(floor.rate)}</b> / {floor.rate.unit ?? "night"}
+                </>
+              )}
+            </span>
+          </span>
+          <span className="room-floor-badge">{label}</span>
+          <ChevronDown className="room-floor-chevron" size={20} strokeWidth={1.6} />
+        </button>
+      </div>
+
+      <AnimatePresence>
+        {selectedFeature && (
+          <motion.aside
+            className="feature-card"
+            key={selectedFeature.id}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 10 }}
+            transition={{ duration: 0.25 }}
+            aria-live="polite"
+          >
+            <button className="feature-card-close" type="button" onClick={() => setSelectedFeature(null)} aria-label="Close detail">
+              <X size={14} />
+            </button>
+            <span className="feature-card-kicker"><Sparkles size={12} /> ROOM DETAIL</span>
+            <strong>{selectedFeature.name}</strong>
+            <span>{selectedFeature.note}</span>
+          </motion.aside>
+        )}
+      </AnimatePresence>
     </motion.main>
   );
 }

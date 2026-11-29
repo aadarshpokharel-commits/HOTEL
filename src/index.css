@@ -2866,3 +2866,404 @@ a:focus-visible {
     right: clamp(16px, 2.2vw, 36px);
   }
 }
+
+/* ==== Room view: stage, floor picker, tools, hotspots ===================== */
+
+.interior-view {
+  background: #0d1424;
+}
+
+.interior-view .interior-vignette {
+  background:
+    radial-gradient(ellipse 75% 70% at 52% 48%, transparent 55%, rgba(6, 10, 22, 0.55) 100%),
+    linear-gradient(0deg, rgba(8, 12, 24, 0.45) 0%, transparent 22%);
+}
+
+.room-back {
+  position: absolute;
+  z-index: 6;
+  top: clamp(16px, 3vh, 28px);
+  left: clamp(16px, 3vw, 48px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px 9px 12px;
+  border: 1px solid rgba(233, 180, 108, 0.45);
+  border-radius: 999px;
+  background: rgba(16, 24, 44, 0.6);
+  color: #f1e7da;
+  font-size: 13px;
+  backdrop-filter: blur(10px);
+  transition: border-color 200ms ease, background 200ms ease;
+}
+
+.room-back:hover,
+.room-back:focus-visible {
+  border-color: #f0c07c;
+  background: rgba(40, 36, 60, 0.75);
+  outline: none;
+}
+
+.room-back svg {
+  color: #eab05e;
+}
+
+/* Right-hand round tools. */
+.room-tools {
+  position: absolute;
+  z-index: 6;
+  top: 50%;
+  right: clamp(16px, 3vw, 52px);
+  display: grid;
+  gap: 18px;
+  transform: translateY(-50%);
+}
+
+.room-tool {
+  display: grid;
+  width: 64px;
+  height: 64px;
+  place-items: center;
+  border: 1.5px solid rgba(233, 180, 108, 0.8);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, rgba(36, 46, 76, 0.85), rgba(14, 20, 38, 0.9));
+  color: #f0c27e;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 240, 220, 0.08);
+  transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
+}
+
+.room-tool:hover,
+.room-tool:focus-visible,
+.room-tool.is-on {
+  border-color: #ffd28f;
+  box-shadow: 0 0 22px rgba(240, 176, 96, 0.45), inset 0 1px 0 rgba(255, 240, 220, 0.12);
+  transform: translateY(-1px);
+  outline: none;
+}
+
+/* Floor picker card at bottom-left. */
+.room-floor {
+  position: absolute;
+  z-index: 6;
+  bottom: clamp(16px, 4vh, 40px);
+  left: clamp(16px, 3vw, 48px);
+  width: min(440px, calc(100vw - 32px));
+}
+
+.room-floor-card {
+  display: grid;
+  width: 100%;
+  min-height: 92px;
+  grid-template-columns: 56px 1fr auto 28px;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 20px 14px 22px;
+  border: 1.5px solid rgba(233, 180, 108, 0.85);
+  border-radius: 26px;
+  background: linear-gradient(135deg, rgba(30, 38, 62, 0.88), rgba(14, 20, 38, 0.92));
+  box-shadow: 0 0 26px rgba(240, 176, 96, 0.22), 0 18px 40px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 240, 220, 0.08);
+  color: #f7efe4;
+  text-align: left;
+  backdrop-filter: blur(14px);
+  transition: box-shadow 220ms ease, border-color 220ms ease;
+}
+
+.room-floor-card:hover,
+.room-floor-card:focus-visible,
+.room-floor.is-open .room-floor-card {
+  border-color: #ffd28f;
+  box-shadow: 0 0 34px rgba(240, 176, 96, 0.38), 0 18px 40px rgba(0, 0, 0, 0.4);
+  outline: none;
+}
+
+.room-floor-icon {
+  display: grid;
+  place-items: center;
+  color: #f0c27e;
+}
+
+.room-floor-copy {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.room-floor-copy strong {
+  overflow: hidden;
+  font-family: "Playfair Display", serif;
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.room-floor-copy span {
+  color: #d9cfc4;
+  font-size: 14px;
+}
+
+.room-floor-copy b {
+  color: #f0c27e;
+  font-weight: 600;
+}
+
+.room-floor-badge {
+  display: grid;
+  min-width: 36px;
+  height: 28px;
+  place-items: center;
+  border: 1px solid rgba(233, 180, 108, 0.4);
+  border-radius: 999px;
+  color: #f0c27e;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.room-floor-chevron {
+  color: #f0c27e;
+  transition: transform 260ms ease;
+}
+
+.room-floor.is-open .room-floor-chevron {
+  transform: rotate(180deg);
+}
+
+.room-floor-menu {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 10px;
+  padding: 8px;
+  border: 1px solid rgba(233, 180, 108, 0.4);
+  border-radius: 20px;
+  background: rgba(14, 20, 38, 0.92);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  list-style: none;
+  backdrop-filter: blur(14px);
+}
+
+.room-floor-menu button {
+  display: grid;
+  width: 100%;
+  min-height: 44px;
+  grid-template-columns: 44px 1fr 20px;
+  align-items: center;
+  padding: 0 14px 0 6px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: #ece3d8;
+  font-size: 15px;
+  text-align: left;
+  transition: background 180ms ease, border-color 180ms ease;
+}
+
+.room-floor-menu button svg {
+  color: #d9b98a;
+}
+
+.room-floor-menu button:hover,
+.room-floor-menu button:focus-visible {
+  background: rgba(255, 214, 150, 0.08);
+  outline: none;
+}
+
+.room-floor-menu button.is-current {
+  border-color: rgba(240, 192, 126, 0.7);
+  background: rgba(240, 180, 100, 0.12);
+}
+
+.room-floor-num {
+  color: #f0c27e;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* About this floor. */
+.room-info {
+  position: absolute;
+  z-index: 7;
+  top: 50%;
+  right: calc(clamp(16px, 3vw, 52px) + 86px);
+  width: min(380px, calc(100vw - 140px));
+  padding: 26px 26px 22px;
+  border: 1px solid rgba(233, 180, 108, 0.45);
+  border-radius: 22px;
+  background: linear-gradient(160deg, rgba(30, 38, 62, 0.92), rgba(14, 20, 38, 0.94));
+  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.45);
+  color: #f2e9de;
+  transform: translateY(-50%);
+  backdrop-filter: blur(16px);
+}
+
+.room-info h2 {
+  margin: 12px 0 10px;
+  font-family: "Playfair Display", serif;
+  font-size: 34px;
+  font-weight: 400;
+  line-height: 1.05;
+}
+
+.room-info-text {
+  margin: 0 0 10px;
+  color: rgba(242, 233, 222, 0.85);
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.room-info-detail {
+  margin: 0 0 6px;
+  color: #d9b98a;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.room-info .booking-panel {
+  position: static;
+  margin-top: 14px;
+}
+
+.room-info-hint {
+  margin: 16px 0 0;
+  color: rgba(217, 207, 196, 0.6);
+  font-size: 11px;
+}
+
+.room-info-close,
+.feature-card-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid rgba(233, 180, 108, 0.35);
+  border-radius: 50%;
+  background: transparent;
+  color: #e9dccb;
+}
+
+/* Detail card for a tapped hotspot. */
+.interior-view .feature-card {
+  top: auto;
+  right: calc(clamp(16px, 3vw, 52px) + 86px);
+  bottom: clamp(16px, 4vh, 40px);
+  left: auto;
+  width: min(320px, calc(100vw - 32px));
+  padding: 16px 44px 16px 18px;
+  border: 1px solid rgba(233, 180, 108, 0.5);
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgba(30, 38, 62, 0.92), rgba(14, 20, 38, 0.94));
+  pointer-events: auto;
+}
+
+/* Hotspot badges in the room. */
+.room-hotspot {
+  display: grid;
+  width: 58px;
+  height: 58px;
+  place-items: center;
+  border: 2px solid rgba(240, 192, 126, 0.95);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, rgba(30, 40, 66, 0.92), rgba(12, 18, 34, 0.95));
+  box-shadow: 0 0 18px rgba(240, 176, 96, 0.45), 0 10px 22px rgba(0, 0, 0, 0.35);
+  color: #f3c983;
+  cursor: pointer;
+  transition: transform 200ms ease, box-shadow 200ms ease;
+  animation: room-hotspot 3.2s ease-in-out infinite;
+}
+
+.room-hotspot:hover,
+.room-hotspot:focus-visible,
+.room-hotspot.is-active {
+  box-shadow: 0 0 28px rgba(255, 196, 110, 0.75), 0 10px 22px rgba(0, 0, 0, 0.35);
+  transform: scale(1.08);
+  outline: none;
+}
+
+@keyframes room-hotspot {
+  50% {
+    box-shadow: 0 0 26px rgba(240, 176, 96, 0.65), 0 10px 22px rgba(0, 0, 0, 0.35);
+  }
+}
+
+@media (max-width: 640px) {
+  .room-tools {
+    top: auto;
+    right: 12px;
+    bottom: 128px;
+    gap: 10px;
+    transform: none;
+  }
+
+  .room-tool {
+    width: 48px;
+    height: 48px;
+  }
+
+  .room-floor {
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+    width: auto;
+  }
+
+  .room-floor-card {
+    min-height: 76px;
+    grid-template-columns: 40px 1fr auto 22px;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 20px;
+  }
+
+  .room-floor-copy strong {
+    font-size: 20px;
+  }
+
+  .room-floor-copy span {
+    font-size: 12px;
+  }
+
+  .room-info {
+    top: auto;
+    right: 12px;
+    bottom: 100px;
+    left: 12px;
+    width: auto;
+    max-height: 62vh;
+    overflow: auto;
+    transform: none;
+  }
+
+  .interior-view .feature-card {
+    right: 12px;
+    bottom: 100px;
+    left: 12px;
+    width: auto;
+  }
+
+  .room-hotspot {
+    width: 44px;
+    height: 44px;
+  }
+
+  .room-hotspot svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-hotspot {
+    animation: none;
+  }
+}
+
+/* Keep hotspot badges (rendered inside the scene) beneath the panels. */
+.interior-view .interior-scene {
+  z-index: 0;
+  isolation: isolate;
+}

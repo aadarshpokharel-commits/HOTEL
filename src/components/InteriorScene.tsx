@@ -1,4 +1,19 @@
-import { Environment, Lightformer, OrbitControls } from "@react-three/drei";
+import { Environment, Html, Lightformer, OrbitControls } from "@react-three/drei";
+import {
+  Armchair,
+  Bath,
+  BedDouble,
+  ConciergeBell,
+  Flower2,
+  Frame,
+  Lamp,
+  Sofa,
+  Toilet,
+  Trees,
+  Utensils,
+  Wine,
+  type LucideIcon,
+} from "lucide-react";
 import { Canvas, ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
@@ -655,6 +670,141 @@ function FeatureObject({
  * On wide screens the room is framed in the free space between the copy on
  * the left and the floor list on the right, instead of under them.
  */
+const FOCUS_POINTS: Record<string, [number, number, number]> = {
+  "reception-desk": [0, 1.05, -1.75],
+  "lobby-lounge": [LOUNGE_CENTER[0], 1.05, LOUNGE_CENTER[2]],
+  "reception-flowers": [0, 1.7, -1.7],
+  "lobby-artwork": [0, 1.95, -4.1],
+  lounge: [1.8, 0.95, 0.15],
+  "olive-tree": [5, 1.2, 2.3],
+  "chef-table": [1.8, 0.95, 0.15],
+  "king-bed": [BED_CENTER[0], 0.85, BED_CENTER[2]],
+  "reading-chair": [1.8, 0.95, 0.15],
+  "writing-desk": [4.6, 0.9, 3.05],
+  "suite-bed": [BED_CENTER[0], 0.85, BED_CENTER[2]],
+  "lounge-sofa": [1.8, 0.95, 0.15],
+  "canopy-bed": [BED_CENTER[0], 0.85, BED_CENTER[2]],
+  "living-room": [1.8, 0.95, 0.15],
+  "dining-table": [4.6, 0.95, 3.4],
+  "penthouse-bed": [BED_CENTER[0], 0.85, BED_CENTER[2]],
+  "panoramic-lounge": [1.8, 0.95, 0.15],
+  bathroom: [3.9, 1.1, -2.8],
+  toilet: [5, 0.9, -0.2],
+  terrace: [5, 1.2, 2.3],
+};
+
+function focusPoint(id: string): [number, number, number] {
+  return featureAnchor(id) ?? FOCUS_POINTS[id] ?? [0, 1.1, 0];
+}
+
+function hotspotIcon(id: string): LucideIcon {
+  if (id.includes("bed")) return BedDouble;
+  if (id === "bathroom") return Bath;
+  if (id === "toilet") return Toilet;
+  if (id === "terrace" || id === "olive-tree") return Trees;
+  if (id === "tavola-bar" || id === "tavola-cellar") return Wine;
+  if (id.includes("dining") || id.includes("chef")) return Utensils;
+  if (id === "writing-desk") return Lamp;
+  if (id === "reception-desk") return ConciergeBell;
+  if (id === "reception-flowers") return Flower2;
+  if (id === "lobby-artwork") return Frame;
+  if (id === "reading-chair" || id === "lobby-lounge") return Armchair;
+  return Sofa;
+}
+
+/** Glass badges floating over each area of the room; tap one for details. */
+function Hotspots({
+  features,
+  activeFeature,
+  onSelect,
+}: {
+  features: InteriorFeature[];
+  activeFeature: string | null;
+  onSelect: (feature: InteriorFeature) => void;
+}) {
+  return (
+    <>
+      {features.map((feature) => {
+        const [x, y, z] = focusPoint(feature.id);
+        const Icon = hotspotIcon(feature.id);
+        return (
+          <Html key={feature.id} position={[x, y + 0.85, z]} center zIndexRange={[5, 0]}>
+            <button
+              type="button"
+              className={`room-hotspot${activeFeature === feature.id ? " is-active" : ""}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                onSelect(feature);
+              }}
+              aria-label={feature.name}
+              title={feature.name}
+            >
+              <Icon size={22} strokeWidth={1.5} />
+            </button>
+          </Html>
+        );
+      })}
+    </>
+  );
+}
+
+/** Soft gold halo texture for the glowing slab outline. */
+let haloTexture: THREE.CanvasTexture | null = null;
+function slabHalo() {
+  if (haloTexture) return haloTexture;
+  const W = 512;
+  const H = 368;
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d")!;
+  // Bright rim fading outward and inward, like light spilling from an LED edge.
+  for (let i = 0; i < 26; i += 1) {
+    const inset = 22 + i * 0.9;
+    ctx.strokeStyle = `rgba(255, 182, 92, ${0.5 * Math.pow(1 - i / 26, 2.4)})`;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(inset, inset, W - inset * 2, H - inset * 2);
+    const outset = 22 - i * 0.8;
+    ctx.strokeRect(outset, outset, W - outset * 2, H - outset * 2);
+  }
+  haloTexture = new THREE.CanvasTexture(canvas);
+  haloTexture.colorSpace = THREE.SRGBColorSpace;
+  return haloTexture;
+}
+
+/** The stage: navy floor with a faint grid, and gold LED edges on the cutaway. */
+function RoomStage({ lobby }: { lobby: boolean }) {
+  const strip = (props: { position: [number, number, number]; size: [number, number, number] }) => (
+    <mesh position={props.position} raycast={() => null}>
+      <boxGeometry args={props.size} />
+      <meshBasicMaterial color="#ffbd6e" toneMapped={false} />
+    </mesh>
+  );
+  return (
+    <group>
+      {/* Slab edge: a lit band around the floor plate and a halo on the ground. */}
+      {strip({ position: [0, -0.012, 4.61], size: [13.04, 0.022, 0.022] })}
+      {strip({ position: [0, -0.012, -4.61], size: [13.04, 0.022, 0.022] })}
+      {strip({ position: [6.51, -0.012, 0], size: [0.022, 0.022, 9.24] })}
+      {strip({ position: [-6.51, -0.012, 0], size: [0.022, 0.022, 9.24] })}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.255, 0]} raycast={() => null}>
+        <planeGeometry args={[15.4, 11.1]} />
+        <meshBasicMaterial map={slabHalo()} transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+      </mesh>
+      {/* Wall tops catch a line of light too. */}
+      {strip({ position: [-6.15, 2.375, 0], size: [0.03, 0.018, 9.1] })}
+      {strip({ position: [0, 3.315, -4.45], size: [12.3, 0.018, 0.03] })}
+      {!lobby && strip({ position: [6.15, 1.19, -1.7], size: [0.03, 0.018, 5.7] })}
+      {/* Navy ground with a faint grid, under everything. */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.27, 0]} receiveShadow raycast={() => null}>
+        <planeGeometry args={[80, 80]} />
+        <meshStandardMaterial color="#121b2e" roughness={0.85} metalness={0.1} />
+      </mesh>
+      <gridHelper args={[80, 80, "#1f2b45", "#1a253c"]} position={[0, -0.265, 0]} />
+    </group>
+  );
+}
+
 function InteriorFraming() {
   const camera = useThree((state) => state.camera);
   const size = useThree((state) => state.size);
@@ -662,8 +812,8 @@ function InteriorFraming() {
   useEffect(() => {
     if (!(camera instanceof THREE.PerspectiveCamera)) return;
     const wide = size.width > 900 && size.width / size.height > 1.2;
-    if (wide) camera.setViewOffset(size.width, size.height, -size.width * 0.045, -size.height * 0.02, size.width, size.height);
-    else camera.clearViewOffset();
+    if (wide) camera.setViewOffset(size.width, size.height, size.width * 0.01, size.height * 0.035, size.width, size.height);
+    else camera.setViewOffset(size.width, size.height, size.width * 0.06, 0, size.width, size.height);
     camera.updateProjectionMatrix();
     invalidate();
   }, [camera, size.width, size.height, invalidate]);
@@ -698,12 +848,12 @@ function InteriorRoom({
   const controls = useRef<OrbitControlsImpl | null>(null);
   const desiredTarget = useRef(new THREE.Vector3(0, 1.12, 0));
   const desiredCamera = useRef(
-    new THREE.Vector3(9.5, 10.5, 11.5).multiplyScalar(isMobile ? 1.45 : 1.22),
+    new THREE.Vector3(9.5, 10.5, 11.5).multiplyScalar(isMobile ? 2.05 : 1.08),
   );
   const isAnimatingCamera = useRef(true);
 
   useEffect(() => {
-    desiredCamera.current.set(9.5, 10.5, 11.5).multiplyScalar(isMobile ? 1.45 : 1.22);
+    desiredCamera.current.set(9.5, 10.5, 11.5).multiplyScalar(isMobile ? 2.05 : 1.08);
     isAnimatingCamera.current = true;
     invalidate();
   }, [isMobile, invalidate]);
@@ -713,7 +863,7 @@ function InteriorRoom({
   // and uploaded textures.
   useEffect(() => {
     desiredTarget.current.set(0, 1.12, 0);
-    desiredCamera.current.set(9.5, 10.5, 11.5).multiplyScalar(isMobile ? 1.45 : 1.22);
+    desiredCamera.current.set(9.5, 10.5, 11.5).multiplyScalar(isMobile ? 2.05 : 1.08);
     const c = controls.current;
     if (c) {
       c.target.copy(desiredTarget.current);
@@ -746,29 +896,8 @@ function InteriorRoom({
 
   const focusFeature = (feature: InteriorFeature) => {
     onFeatureSelect(feature);
-    const focusPoints: Record<string, [number, number, number]> = {
-      "reception-desk": [0, 1.05, -1.75],
-      "lobby-lounge": [LOUNGE_CENTER[0], 1.05, LOUNGE_CENTER[2]],
-      "reception-flowers": [0, 1.7, -1.7],
-      "lobby-artwork": [0, 1.95, -4.1],
-      lounge: [1.8, 0.95, 0.15],
-      "olive-tree": [5, 1.2, 2.3],
-      "chef-table": [1.8, 0.95, 0.15],
-      "king-bed": [BED_CENTER[0], 0.85, BED_CENTER[2]],
-      "reading-chair": [1.8, 0.95, 0.15],
-      "writing-desk": [4.6, 0.9, 3.05],
-      "suite-bed": [BED_CENTER[0], 0.85, BED_CENTER[2]],
-      "lounge-sofa": [1.8, 0.95, 0.15],
-      "canopy-bed": [BED_CENTER[0], 0.85, BED_CENTER[2]],
-      "living-room": [1.8, 0.95, 0.15],
-      "dining-table": [4.6, 0.95, 3.4],
-      "penthouse-bed": [BED_CENTER[0], 0.85, BED_CENTER[2]],
-      "panoramic-lounge": [1.8, 0.95, 0.15],
-      bathroom: [3.9, 1.1, -2.8],
-      toilet: [5, 0.9, -0.2],
-      terrace: [5, 1.2, 2.3],
-    };
-    const [x, y, z] = featureAnchor(feature.id) ?? focusPoints[feature.id] ?? [0, 1.1, 0];
+
+    const [x, y, z] = focusPoint(feature.id);
     desiredTarget.current.set(x, y, z);
     desiredCamera.current.set(x + 3.6, y + 2.1, z + 4.5);
     isAnimatingCamera.current = true;
@@ -777,8 +906,8 @@ function InteriorRoom({
 
   return (
     <>
-      <color attach="background" args={["#000000"]} />
-      <fog attach="fog" args={["#000000", isMobile ? 24 : 24, isMobile ? 48 : 46]} />
+      <color attach="background" args={["#0d1424"]} />
+      <fog attach="fog" args={["#0d1424", isMobile ? 26 : 26, isMobile ? 52 : 52]} />
       <ambientLight intensity={isMobile ? 1 : 0.72} color="#fff4df" />
       <hemisphereLight args={["#f2e7d2", "#625747", isMobile ? 1.2 : 0.9]} />
       <directionalLight
@@ -859,6 +988,8 @@ function InteriorRoom({
           onSelect={focusFeature}
         />
       ))}
+      <RoomStage lobby={isLobby} />
+      <Hotspots features={features} activeFeature={selectedFeature} onSelect={focusFeature} />
       <StaticShadowMap />
       <StaticContactShadows
         position={[0, -0.01, 0]}
@@ -875,7 +1006,7 @@ function InteriorRoom({
         enableDamping
         dampingFactor={0.075}
         minDistance={4.5}
-        maxDistance={30}
+        maxDistance={40}
         minPolarAngle={0.02}
         maxPolarAngle={Math.PI - 0.02}
         target={[0, 1.12, 0]}
