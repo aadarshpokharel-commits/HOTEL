@@ -3,86 +3,269 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { formatRate, type HotelFloor } from "../data/floors";
 
 /**
- * The building view: the Aurelia photograph with every storey made live.
+ * The building view: photographs of Aurelia by day and by night, with every
+ * storey made live.
  *
  * Mouse: hover a storey (or a row in the floor list) to light it, click to
  * go inside. Touch: tap to preview, tap again (or "Explore") to go inside,
  * swipe up and down on the hotel to step between floors. Keyboard: arrows
  * step, Enter goes in, Escape clears.
  *
- * Coordinates are in the photograph's own 1365×768 pixel space.
+ * Both photographs are framed so the hotel lands on the same spot on screen,
+ * so switching between day and night reads as the light changing on one
+ * building. Where a photograph does not reach the edge of the window, a
+ * soft, blurred extension of it fills the gap.
  */
 
-const IMG_W = 1365;
-const IMG_H = 768;
-
-/** Each storey: front face, corner pier and side face of the hotel. */
-const STOREYS: Record<number, string> = {
-  5: "768,196 852,150 852,136 935,104 1018,96 1100,100 1192,140 1182,152 1226,190 1234,236 1115,238 768,238",
-  4: "768,238 1115,238 1234,236 1234,300 1115,300 768,300",
-  3: "768,300 1115,300 1234,300 1234,369 1115,369 768,369",
-  2: "768,369 1115,369 1234,369 1234,436 1115,436 768,436",
-  1: "768,436 1115,436 1234,436 1234,502 1115,502 768,502",
-  0: "768,502 1115,502 1234,502 1234,575 1115,604 1010,606 830,590 768,584",
-};
-const STOREY_CENTRE_Y: Record<number, number> = { 5: 168, 4: 269, 3: 334, 2: 402, 1: 469, 0: 552 };
-
-/** The hotel's extent in the photograph, used to frame it on any screen. */
-const HOTEL = { x0: 765, x1: 1236, y0: 94, y1: 608, cx: 1000 };
-
-/** Lamps in the photograph that softly breathe. */
-const LAMPS: [x: number, y: number, r: number][] = [
-  [614, 597, 9],
-  [739, 621, 9],
-  [929, 661, 10],
-  [905, 548, 30],
-  [327, 556, 7],
-  [447, 556, 7],
-  [1180, 584, 6],
-];
-
+export type TimeOfDay = "day" | "night";
 type Layout = "side" | "center";
 type Rect = { left: number; top: number; width: number; height: number };
 
-/**
- * Where the photograph sits inside the frame.
- *  side:   fills the frame, hotel kept on the right beside the copy;
- *  center: hotel sized to fit between the title and the floor chips, with the
- *          picture fading into matching dusk above and below.
- */
-function frameStage(layout: Layout, W: number, H: number, band: { top: number; bottom: number }): Rect {
-  const ratio = IMG_W / IMG_H;
+type Scene = {
+  /** Size of the coordinate space used below (the source photograph). */
+  w: number;
+  h: number;
+  src: string;
+  srcSet: string;
+  alt: string;
+  /** Each storey in true perspective: a front face and a side face that meet at
+   *  the corner pier; floor lines rise toward the corner above eye level and
+   *  fall toward it below. */
+  storeys: Record<number, string>;
+  centreY: Record<number, number>;
+  /** The hotel's extent in the photograph. */
+  hotel: { x0: number; x1: number; y0: number; y1: number; cx: number };
+  /** Lamps that softly breathe (night only). */
+  lamps: [x: number, y: number, r: number][];
+};
+
+const SCENES: Record<TimeOfDay, Scene> = {
+  night: {
+    w: 1365,
+    h: 768,
+    src: "/images/aurelia-hotel-2560.webp",
+    srcSet: "/images/aurelia-hotel-2560.webp 2560w, /images/aurelia-hotel-3840.webp 3840w",
+    alt: "Aurelia Milano at sunset: a six-storey travertine hotel with every window lit, on a lamp-lit terrace above Milan, the cathedral glowing against a violet and orange sky.",
+    storeys: {
+      5: "766,241 766,198 852,190 852,142 935,106 1018,95 1100,100 1192,140 1182,152 1234,196 1234,238 1115,219",
+      4: "766,241 1115,219 1234,238 1234,300 1115,296 766,304",
+      3: "766,304 1115,296 1234,300 1234,371 1115,371 766,371",
+      2: "766,371 1115,371 1234,371 1234,433 1115,441 766,431",
+      1: "766,431 1115,441 1234,433 1234,503 1115,520 766,497",
+      0: "766,497 1115,520 1234,503 1234,578 1115,605 766,590",
+    },
+    centreY: { 5: 170, 4: 268, 3: 336, 2: 403, 1: 472, 0: 550 },
+    hotel: { x0: 765, x1: 1236, y0: 94, y1: 608, cx: 1000 },
+    lamps: [
+      [614, 597, 9],
+      [739, 621, 9],
+      [929, 661, 10],
+      [905, 548, 30],
+      [327, 556, 7],
+      [447, 556, 7],
+      [1180, 584, 6],
+    ],
+  },
+  day: {
+    w: 1376,
+    h: 768,
+    src: "/images/aurelia-day-2560.webp",
+    srcSet: "/images/aurelia-day-2560.webp 2560w, /images/aurelia-day-3840.webp 3840w",
+    alt: "Aurelia Milano by day: a six-storey travertine hotel on a stone terrace above Milan, olive trees at the entrance, terracotta rooftops and the cathedral under a bright sky with summer clouds.",
+    storeys: {
+      5: "775,241 775,198 862,190 862,142 945,110 1030,94 1108,98 1205,138 1195,152 1245,196 1245,236 1128,219",
+      4: "775,241 1128,219 1245,236 1245,300 1128,296 775,304",
+      3: "775,304 1128,296 1245,300 1245,371 1128,371 775,371",
+      2: "775,371 1128,371 1245,371 1245,433 1128,441 775,431",
+      1: "775,431 1128,441 1245,433 1245,503 1128,520 775,497",
+      0: "775,497 1128,520 1245,503 1245,578 1128,605 775,590",
+    },
+    centreY: { 5: 170, 4: 268, 3: 336, 2: 403, 1: 472, 0: 550 },
+    hotel: { x0: 772, x1: 1249, y0: 91, y1: 606, cx: 1010 },
+    lamps: [],
+  },
+};
+
+/** Night framing (the reference): where the photograph sits in the frame. */
+function frameNight(layout: Layout, W: number, H: number, band: { top: number; bottom: number }): Rect {
+  const s = SCENES.night;
+  const ratio = s.w / s.h;
+  const hotelH = (s.hotel.y1 - s.hotel.y0) / s.h;
   if (layout === "side") {
-    const hotelH = (HOTEL.y1 - HOTEL.y0) / IMG_H;
     // Cover the frame, but never so large that the hotel loses its roof or
-    // base (very wide windows); then the picture's left edge fades into dusk.
+    // base (very wide windows).
     const fitHotel = ((H * 0.88) / hotelH) * ratio;
     const width = Math.min(Math.max(W, H * ratio), Math.max(fitHotel, H * ratio));
     const height = width / ratio;
-    const hotelRight = (HOTEL.x1 / IMG_W) * width;
+    const hotelRight = (s.hotel.x1 / s.w) * width;
     const left = Math.max(W - width, Math.min(Math.max(0, W - width), W * 0.94 - hotelRight));
-    const hotelMid = ((HOTEL.y0 + HOTEL.y1) / 2 / IMG_H) * height;
+    const hotelMid = ((s.hotel.y0 + s.hotel.y1) / 2 / s.h) * height;
     const top = Math.min(0, Math.max(H - height, H * 0.5 - hotelMid));
     return { left, top, width, height };
   }
-  // Fit the hotel into the free band between the title and the floor chips,
-  // never narrower than the window so no edge of the picture shows.
-  const hotelW = (HOTEL.x1 - HOTEL.x0) / IMG_W;
-  const hotelH = (HOTEL.y1 - HOTEL.y0) / IMG_H;
+  // Fit the hotel into the free band between the title and the floor chips.
+  const hotelW = (s.hotel.x1 - s.hotel.x0) / s.w;
   const bandH = Math.max(160, band.bottom - band.top);
   const width = Math.max(W, Math.min((W * 0.9) / hotelW, (bandH / hotelH) * ratio));
   const height = width / ratio;
-  const hotelPx = hotelH * height;
-  const top = band.top + (bandH - hotelPx) / 2 - (HOTEL.y0 / IMG_H) * height;
-  const left = Math.min(0, Math.max(W - width, W / 2 - (HOTEL.cx / IMG_W) * width));
+  const top = band.top + (bandH - hotelH * height) / 2 - (s.hotel.y0 / s.h) * height;
+  const left = Math.min(0, Math.max(W - width, W / 2 - (s.hotel.cx / s.w) * width));
   return { left, top, width, height };
+}
+
+/** Frame any scene so its hotel matches the night hotel's place and height. */
+function frameMatching(scene: Scene, night: Rect): Rect {
+  const n = SCENES.night;
+  const hotelPxH = ((n.hotel.y1 - n.hotel.y0) / n.h) * night.height;
+  const cx = night.left + (n.hotel.cx / n.w) * night.width;
+  const cy = night.top + ((n.hotel.y0 + n.hotel.y1) / 2 / n.h) * night.height;
+  const height = hotelPxH / ((scene.hotel.y1 - scene.hotel.y0) / scene.h);
+  const width = height * (scene.w / scene.h);
+  return {
+    left: cx - (scene.hotel.cx / scene.w) * width,
+    top: cy - ((scene.hotel.y0 + scene.hotel.y1) / 2 / scene.h) * height,
+    width,
+    height,
+  };
+}
+
+/** Feather every edge of the photograph that stops short of the frame. */
+function edgeMask(rect: Rect, W: number, H: number, layout: Layout): CSSProperties {
+  const fade = (inside: boolean, size: number) => (inside ? `${Math.round(size)}px` : "0px");
+  const fx = Math.min(rect.width * 0.14, 160);
+  const fy = Math.min(rect.height * 0.14, 140);
+  const left = fade(rect.left > 1, fx);
+  const right = fade(rect.left + rect.width < W - 1, fx);
+  const top = layout === "center" ? `${Math.round(rect.height * 0.14)}px` : fade(rect.top > 1, fy);
+  const bottom = layout === "center" ? `${Math.round(rect.height * 0.14)}px` : fade(rect.top + rect.height < H - 1, fy);
+  if ([left, right, top, bottom].every((v) => v === "0px")) return {};
+  const image = [
+    `linear-gradient(90deg, transparent 0, #000 ${left}, #000 calc(100% - ${right}), transparent 100%)`,
+    `linear-gradient(180deg, transparent 0, #000 ${top}, #000 calc(100% - ${bottom}), transparent 100%)`,
+  ].join(", ");
+  return {
+    WebkitMaskImage: image,
+    maskImage: image,
+    WebkitMaskComposite: "source-in",
+    maskComposite: "intersect",
+  } as CSSProperties;
 }
 
 const label = (floor: HotelFloor) => (floor.id === 0 ? "G" : String(floor.id).padStart(2, "0"));
 
+function SceneLayer({
+  time,
+  active,
+  rect,
+  frameSize,
+  layout,
+  floors,
+  lit,
+  selectedFloor,
+  onPointer,
+  onHover,
+  onActivate,
+}: {
+  time: TimeOfDay;
+  active: boolean;
+  rect: Rect;
+  frameSize: { W: number; H: number };
+  layout: Layout;
+  floors: HotelFloor[];
+  lit: number | null;
+  selectedFloor: number | null;
+  onPointer: (type: string) => void;
+  onHover: (floorId: number | null) => void;
+  onActivate: (floorId: number) => void;
+}) {
+  const s = SCENES[time];
+  const covers =
+    rect.left <= 1 && rect.top <= 1 && rect.left + rect.width >= frameSize.W - 1 && rect.top + rect.height >= frameSize.H - 1;
+  const stageStyle: CSSProperties = {
+    left: rect.left,
+    top: rect.top,
+    width: rect.width,
+    height: rect.height,
+    ...edgeMask(rect, frameSize.W, frameSize.H, layout),
+    transformOrigin:
+      selectedFloor !== null
+        ? `${(s.hotel.cx / s.w) * 100}% ${(s.centreY[selectedFloor] / s.h) * 100}%`
+        : undefined,
+  };
+  return (
+    <div className={`hh-scene hh-scene--${time}${active ? " is-active" : ""}`} aria-hidden={!active}>
+      {/* A soft, blurred extension of the photograph fills any gap. */}
+      {!covers && (
+        <div className="hh-backdrop" style={{ backgroundImage: `url(${s.src})` }} />
+      )}
+      <div className="hh-stage" style={stageStyle}>
+        <div className="hh-inner">
+          <img
+            className="hh-photo"
+            src={s.src}
+            srcSet={s.srcSet}
+            sizes={`${Math.round(rect.width)}px`}
+            width={s.w}
+            height={s.h}
+            alt={active ? s.alt : ""}
+            draggable={false}
+            {...{ fetchpriority: active ? "high" : "low" }}
+          />
+          <svg className="hh-overlay" viewBox={`0 0 ${s.w} ${s.h}`} preserveAspectRatio="none">
+            <defs>
+              <radialGradient id={`hh-lamp-${time}`}>
+                <stop offset="0" stopColor="#fff2cc" stopOpacity="0.9" />
+                <stop offset="0.35" stopColor="#ffc46e" stopOpacity="0.4" />
+                <stop offset="1" stopColor="#ff9d42" stopOpacity="0" />
+              </radialGradient>
+              <linearGradient id={`hh-lift-${time}`} x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stopColor="#fff3dc" stopOpacity="0.2" />
+                <stop offset="1" stopColor="#ffd59a" stopOpacity="0.1" />
+              </linearGradient>
+              <mask id={`hh-spot-${time}`} maskUnits="userSpaceOnUse" x="0" y="0" width={s.w} height={s.h}>
+                <rect width={s.w} height={s.h} fill="#fff" />
+                {lit !== null && s.storeys[lit] && <polygon points={s.storeys[lit]} fill="#000" />}
+              </mask>
+            </defs>
+            {s.lamps.length > 0 && (
+              <g className="hh-lamps" aria-hidden="true">
+                {s.lamps.map(([x, y, r], index) => (
+                  <circle key={`${x}-${y}`} cx={x} cy={y} r={r} fill={`url(#hh-lamp-${time})`} style={{ animationDelay: `${(index * 0.7) % 4}s` }} />
+                ))}
+              </g>
+            )}
+            {/* Spotlight: everything but the chosen storey recedes. */}
+            <rect className={`hh-veil${lit !== null ? " is-on" : ""}`} width={s.w} height={s.h} mask={`url(#hh-spot-${time})`} />
+            {floors.map((floor) => (
+              <polygon
+                key={floor.id}
+                points={s.storeys[floor.id]}
+                className={`hh-storey${lit === floor.id ? " is-lit" : ""}`}
+                style={lit === floor.id ? { fill: `url(#hh-lift-${time})` } : undefined}
+                role="button"
+                tabIndex={-1}
+                aria-label={`${floor.level}: ${floor.name}`}
+                onPointerDown={(event) => onPointer(event.pointerType)}
+                onPointerEnter={(event) => {
+                  if (event.pointerType === "mouse") onHover(floor.id);
+                }}
+                onPointerLeave={(event) => {
+                  if (event.pointerType === "mouse") onHover(null);
+                }}
+                onClick={() => onActivate(floor.id)}
+              />
+            ))}
+          </svg>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function HotelHero({
   floors,
   layout,
+  time,
   selectedFloor,
   hoveredFloor,
   onHover,
@@ -90,20 +273,20 @@ export default function HotelHero({
 }: {
   floors: HotelFloor[];
   layout: Layout;
+  time: TimeOfDay;
   selectedFloor: number | null;
   hoveredFloor: number | null;
   onHover: (floorId: number | null) => void;
   onSelect: (floorId: number) => void;
 }) {
   const frame = useRef<HTMLDivElement | null>(null);
-  const inner = useRef<HTMLDivElement | null>(null);
-  const [stage, setStage] = useState<Rect | null>(null);
+  const [frames, setFrames] = useState<{ night: Rect; day: Rect; W: number; H: number } | null>(null);
   const lastPointer = useRef<string>("mouse");
   const lit = selectedFloor ?? hoveredFloor;
   const litFloor = floors.find((floor) => floor.id === lit) ?? null;
   const entering = selectedFloor !== null;
 
-  // Frame the photograph whenever the window (or layout) changes.
+  // Frame both photographs whenever the window (or layout) changes.
   useLayoutEffect(() => {
     const el = frame.current;
     if (!el) return;
@@ -116,7 +299,10 @@ export default function HotelHero({
         top: title ? title.bottom - box.top + 4 : box.height * 0.3,
         bottom: rail ? rail.top - box.top - 10 : box.height * 0.8,
       };
-      setStage(frameStage(layout, el.clientWidth, el.clientHeight, band));
+      const W = el.clientWidth;
+      const H = el.clientHeight;
+      const night = frameNight(layout, W, H, band);
+      setFrames({ night, day: frameMatching(SCENES.day, night), W, H });
     };
     update();
     const observer = new ResizeObserver(update);
@@ -133,8 +319,8 @@ export default function HotelHero({
       raf = requestAnimationFrame(() => {
         const x = (event.clientX / window.innerWidth) * 2 - 1;
         const y = (event.clientY / window.innerHeight) * 2 - 1;
-        inner.current?.style.setProperty("--drift-x", x.toFixed(3));
-        inner.current?.style.setProperty("--drift-y", y.toFixed(3));
+        frame.current?.style.setProperty("--drift-x", x.toFixed(3));
+        frame.current?.style.setProperty("--drift-y", y.toFixed(3));
       });
     };
     window.addEventListener("pointermove", move, { passive: true });
@@ -198,38 +384,21 @@ export default function HotelHero({
     else onSelect(floorId);
   };
 
-  const stageStyle: CSSProperties | undefined = stage
-    ? {
-        left: stage.left,
-        top: stage.top,
-        width: stage.width,
-        height: stage.height,
-        // Very wide windows: the picture's left edge melts into the dusk backdrop.
-        ...(layout === "side" && stage.left > 1
-          ? {
-              WebkitMaskImage: "linear-gradient(90deg, transparent 0%, #000 16%)",
-              maskImage: "linear-gradient(90deg, transparent 0%, #000 16%)",
-            }
-          : {}),
-        transformOrigin: entering
-          ? `${(HOTEL.cx / IMG_W) * 100}% ${(STOREY_CENTRE_Y[selectedFloor!] / IMG_H) * 100}%`
-          : undefined,
-      }
-    : undefined;
-
   // Preview card next to the lit storey (side), or above the chips (center).
+  const activeRect = frames ? frames[time] : null;
+  const scene = SCENES[time];
   const cardStyle: CSSProperties | undefined =
-    stage && litFloor && layout === "side"
+    activeRect && litFloor && layout === "side"
       ? {
-          left: Math.max(16, stage.left + (HOTEL.x0 / IMG_W) * stage.width - 18),
-          top: stage.top + (STOREY_CENTRE_Y[litFloor.id] / IMG_H) * stage.height,
+          left: Math.max(16, activeRect.left + (scene.hotel.x0 / scene.w) * activeRect.width - 18),
+          top: activeRect.top + (scene.centreY[litFloor.id] / scene.h) * activeRect.height,
         }
       : undefined;
 
   return (
     <div
       ref={frame}
-      className={`hh-frame hh-frame--${layout}${entering ? " is-entering" : ""}`}
+      className={`hh-frame hh-frame--${layout} is-${time}${entering ? " is-entering" : ""}`}
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
       onPointerDown={(event) => {
@@ -241,70 +410,32 @@ export default function HotelHero({
         if (lastPointer.current !== "mouse" && !target.closest(".hh-storey, .hh-card, .hh-stepper")) onHover(null);
       }}
     >
-      {stage && (
-        <div className="hh-stage" style={stageStyle}>
-          <div ref={inner} className="hh-inner">
-            <img
-              className="hh-photo"
-              src="/images/aurelia-hotel-2560.webp"
-              srcSet="/images/aurelia-hotel-2560.webp 2560w, /images/aurelia-hotel-3840.webp 3840w"
-              sizes={`${Math.round(stage.width)}px`}
-              width={IMG_W}
-              height={IMG_H}
-              alt="Aurelia Milano at sunset: a six-storey travertine hotel with every window lit, on a lamp-lit terrace above Milan, the cathedral glowing against a violet and orange sky."
-              draggable={false}
-              {...{ fetchpriority: "high" }}
-            />
-            <svg className="hh-overlay" viewBox={`0 0 ${IMG_W} ${IMG_H}`} preserveAspectRatio="none">
-              <defs>
-                <radialGradient id="hh-lamp">
-                  <stop offset="0" stopColor="#fff2cc" stopOpacity="0.9" />
-                  <stop offset="0.35" stopColor="#ffc46e" stopOpacity="0.4" />
-                  <stop offset="1" stopColor="#ff9d42" stopOpacity="0" />
-                </radialGradient>
-                <linearGradient id="hh-lift" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0" stopColor="#fff3dc" stopOpacity="0.2" />
-                  <stop offset="1" stopColor="#ffd59a" stopOpacity="0.1" />
-                </linearGradient>
-                <mask id="hh-spot" maskUnits="userSpaceOnUse" x="0" y="0" width={IMG_W} height={IMG_H}>
-                  <rect width={IMG_W} height={IMG_H} fill="#fff" />
-                  {lit !== null && STOREYS[lit] && <polygon points={STOREYS[lit]} fill="#000" />}
-                </mask>
-              </defs>
-              <g className="hh-lamps" aria-hidden="true">
-                {LAMPS.map(([x, y, r], index) => (
-                  <circle key={`${x}-${y}`} cx={x} cy={y} r={r} fill="url(#hh-lamp)" style={{ animationDelay: `${(index * 0.7) % 4}s` }} />
-                ))}
-              </g>
-              {/* Spotlight: everything but the chosen storey sinks into dusk. */}
-              <rect className={`hh-veil${lit !== null ? " is-on" : ""}`} width={IMG_W} height={IMG_H} mask="url(#hh-spot)" />
-              {floors.map((floor) => (
-                <polygon
-                  key={floor.id}
-                  points={STOREYS[floor.id]}
-                  className={`hh-storey${lit === floor.id ? " is-lit" : ""}`}
-                  role="button"
-                  aria-label={`${floor.level}: ${floor.name}`}
-                  onPointerDown={(event) => {
-                    lastPointer.current = event.pointerType;
-                  }}
-                  onPointerEnter={(event) => {
-                    if (event.pointerType === "mouse") onHover(floor.id);
-                  }}
-                  onPointerLeave={(event) => {
-                    if (event.pointerType === "mouse") onHover(null);
-                  }}
-                  onClick={() => activate(floor.id)}
-                />
-              ))}
-            </svg>
-          </div>
-        </div>
-      )}
+      {frames &&
+        (["night", "day"] as const).map((t) => (
+          <SceneLayer
+            key={t}
+            time={t}
+            active={time === t}
+            rect={frames[t]}
+            frameSize={{ W: frames.W, H: frames.H }}
+            layout={layout}
+            floors={floors}
+            lit={lit}
+            selectedFloor={selectedFloor}
+            onPointer={(type) => {
+              lastPointer.current = type;
+            }}
+            onHover={onHover}
+            onActivate={activate}
+          />
+        ))}
+
+      {/* The change of light itself: a soft wash that sweeps across. */}
+      <div key={time} className={`hh-sweep hh-sweep--${time}`} aria-hidden="true" />
 
       {litFloor && !entering && (
         <div
-          key={litFloor.id}
+          key={`${litFloor.id}-${time}`}
           className={`hh-card hh-card--${layout}`}
           style={cardStyle}
           role="status"

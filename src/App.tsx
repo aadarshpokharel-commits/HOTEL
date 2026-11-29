@@ -5,6 +5,8 @@ import {
   ArrowRight,
   BedDouble,
   CalendarDays,
+  Moon,
+  Sun,
   Compass,
   ConciergeBell,
   Gem,
@@ -18,7 +20,58 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import InteriorScene, { type InteriorFeature } from "./components/InteriorScene";
-import HotelHero from "./components/HotelHero";
+import HotelHero, { type TimeOfDay } from "./components/HotelHero";
+
+const TIME_KEY = "aurelia:time-of-day";
+
+/** Day or night: the visitor's last choice, else their local time. */
+function useTimeOfDay() {
+  const [time, setTime] = useState<TimeOfDay>(() => {
+    try {
+      const saved = window.localStorage.getItem(TIME_KEY);
+      if (saved === "day" || saved === "night") return saved;
+    } catch {
+      /* storage unavailable */
+    }
+    const hour = new Date().getHours();
+    return hour >= 7 && hour < 19 ? "day" : "night";
+  });
+  const choose = (next: TimeOfDay) => {
+    setTime(next);
+    try {
+      window.localStorage.setItem(TIME_KEY, next);
+    } catch {
+      /* storage unavailable */
+    }
+  };
+  return [time, choose] as const;
+}
+
+/** Sun / moon switch with a sliding thumb. */
+function TimeToggle({ time, onChange }: { time: TimeOfDay; onChange: (time: TimeOfDay) => void }) {
+  const night = time === "night";
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={night}
+      aria-label={night ? "Night view. Switch to day" : "Day view. Switch to night"}
+      title={night ? "Switch to day" : "Switch to night"}
+      className={`time-toggle is-${time}`}
+      onClick={() => onChange(night ? "day" : "night")}
+    >
+      <span className="time-toggle-thumb" aria-hidden="true" />
+      <span className="time-toggle-option time-toggle-option--day" aria-hidden="true">
+        <Sun size={15} strokeWidth={1.8} />
+        <span>Day</span>
+      </span>
+      <span className="time-toggle-option time-toggle-option--night" aria-hidden="true">
+        <Moon size={14} strokeWidth={1.8} />
+        <span>Night</span>
+      </span>
+    </button>
+  );
+}
 
 /**
  * "side": the hotel stands right of the title and floor list (wide windows).
@@ -263,6 +316,7 @@ export default function App() {
   const [resetSignal, setResetSignal] = useState(0);
   const [showAbout, setShowAbout] = useState(false);
   const sceneLayout = useSceneLayout();
+  const [timeOfDay, setTimeOfDay] = useTimeOfDay();
   const enterTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const currentFloor = floors.find((floor) => floor.id === activeFloor) ?? floors[0];
   const previewFloor = floors.find(
@@ -317,7 +371,7 @@ export default function App() {
   };
 
   return (
-    <div className={`app-shell${activeFloor === null ? ` is-landing is-${sceneLayout}` : ""}`}>
+    <div className={`app-shell is-${timeOfDay}${activeFloor === null ? ` is-landing is-${sceneLayout}` : ""}`}>
       <header className="site-header">
         <Brand />
         <nav className="top-nav" aria-label="Main navigation">
@@ -350,10 +404,13 @@ export default function App() {
             Gallery
           </button>
         </nav>
+        <div className="header-actions">
+        <TimeToggle time={timeOfDay} onChange={setTimeOfDay} />
         <button className="header-note" type="button" onClick={() => exploreFloor(2)}>
           <CalendarDays size={13} strokeWidth={1.5} />
           <span>Book a Stay</span>
         </button>
+        </div>
       </header>
 
       <main className="experience" id="explore">
@@ -379,6 +436,7 @@ export default function App() {
               <HotelHero
                 floors={floors}
                 layout={sceneLayout}
+                time={timeOfDay}
                 selectedFloor={selectedFloor}
                 hoveredFloor={hoveredFloor}
                 onHover={isEntering ? () => undefined : setHoveredFloor}
@@ -401,14 +459,6 @@ export default function App() {
                 onHover={isEntering ? undefined : setHoveredFloor}
               />
 
-              <div className="scene-caption">
-                <span className="caption-orbit"><Compass size={14} strokeWidth={1.4} /></span>
-                <span>SELECT A FLOOR TO EXPLORE</span>
-                <span className="caption-separator" />
-                <span className="caption-orbit caption-orbit--plain"><Orbit size={18} strokeWidth={1.3} /></span>
-                <span className="caption-hint-mouse">HOVER TO PREVIEW</span>
-                <span className="caption-hint-touch">TAP · SWIPE TO PREVIEW</span>
-              </div>
 
               <button
                 className={`camera-reset${hoveredFloor !== null || selectedFloor !== null ? " is-armed" : ""}`}
