@@ -23,7 +23,7 @@ import { Surface, SurfaceUVs } from "../three/Surface";
 import { Model, preloadModels } from "../three/assets";
 import { preloadPBR } from "../three/pbr";
 import { StaticBatch, StaticContactShadows, StaticShadowMap } from "../three/performance";
-import { BED_CENTER, BedroomDesk, BedroomFurnishings, DESK_POSITION, PlacedBed, WINDOW, mattressWidthFor } from "./interior/Bedroom";
+import { BED_CENTER, BedroomDesk, BedroomFurnishings, DESK_POSITION, PlacedBed, WINDOW, mattressWidthFor, useDuskTexture } from "./interior/Bedroom";
 import {
   Bathroom,
   Dining,
@@ -42,6 +42,7 @@ import {
   PenthouseLiving,
   PenthouseTerrace,
   TERRACE_CENTER,
+  PenthouseBalcony,
   TerraceGlazing,
 } from "./interior/Penthouse";
 import { Banquette, ChefTable, MarbleBar, TAVOLA, TavolaDining, TavolaLighting, WineCellar } from "./interior/Tavola";
@@ -255,6 +256,57 @@ function FloorSurface({ livingRug = true }: { livingRug?: boolean }) {
   );
 }
 
+// The big north window fills the whole opening between the two wall pieces.
+const NW = { x0: -1.65, x1: 2.2, sill: 0.72, head: 3.3, z: -4.45 };
+
+/** Bronze-framed picture window with a dusk view of the Milan skyline. */
+function NorthWindow() {
+  const dusk = useDuskTexture();
+  const w = NW.x1 - NW.x0;
+  const cx = (NW.x0 + NW.x1) / 2;
+  const h = NW.head - NW.sill;
+  const cy = (NW.sill + NW.head) / 2;
+  const transom = 2.62;
+  const bronze = <Surface kind="brass" color="#5a4632" roughness={0.38} metalness={0.8} />;
+  return (
+    <group>
+      {/* Upstand below the glass, with a marble sill inside. */}
+      <mesh position={[cx, NW.sill / 2, NW.z]} receiveShadow castShadow>
+        <bevelBoxGeometry args={[w, NW.sill, 0.18]} />
+        <Surface kind="plaster" color="#a0927a" roughness={0.92} />
+      </mesh>
+      <mesh position={[cx, NW.sill + 0.015, NW.z + 0.06]} castShadow receiveShadow>
+        <boxGeometry args={[w, 0.03, 0.2]} />
+        <Surface kind="marble" color="#e8e0d2" roughness={0.25} />
+      </mesh>
+      {/* The view beyond. */}
+      {/* Kept below the wall top and close behind it so it never shows over the wall. */}
+      <mesh position={[cx, (NW.sill + 3.1) / 2, NW.z - 0.22]} raycast={() => null}>
+        <planeGeometry args={[w + 0.6, 3.1 - NW.sill]} />
+        <meshBasicMaterial map={dusk} toneMapped={false} />
+      </mesh>
+      {/* Clear glass. */}
+      <mesh position={[cx, cy, NW.z - 0.01]} raycast={() => null}>
+        <planeGeometry args={[w, h]} />
+        <meshPhysicalMaterial color="#d6e0de" roughness={0.03} metalness={0.05} transparent opacity={0.12} envMapIntensity={1.5} depthWrite={false} />
+      </mesh>
+      {/* Frame: jambs, three mullions, head, sill rail and a transom. */}
+      {[NW.x0 + 0.03, NW.x0 + w / 4, cx, NW.x0 + (3 * w) / 4, NW.x1 - 0.03].map((x, i) => (
+        <mesh key={x} position={[x, cy, NW.z]} castShadow>
+          <boxGeometry args={[i === 0 || i === 4 ? 0.06 : 0.04, h, 0.08]} />
+          {bronze}
+        </mesh>
+      ))}
+      {[NW.sill + 0.03, transom, NW.head - 0.03].map((y) => (
+        <mesh key={y} position={[cx, y, NW.z]} castShadow>
+          <boxGeometry args={[w, y === transom ? 0.035 : 0.06, 0.08]} />
+          {bronze}
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 function RoomShell({ residence = false }: { residence?: boolean }) {
   return (
     <group>
@@ -293,30 +345,7 @@ function RoomShell({ residence = false }: { residence?: boolean }) {
         <bevelBoxGeometry args={[3.9, 3.3, 0.18]} />
         <Surface kind="plaster" color="#a0927a" roughness={0.92} />
       </mesh>
-      <mesh position={[0.1, 0.36, -4.39]} receiveShadow>
-        <bevelBoxGeometry args={[3.45, 0.68, 0.22]} />
-        <Surface kind="plaster" color="#d2c7b7" roughness={0.92} />
-      </mesh>
-      <mesh position={[0.1, 1.97, -4.47]} castShadow receiveShadow>
-        <bevelBoxGeometry args={[3.35, 2.55, 0.055]} />
-        <meshStandardMaterial
-          color="#354a48"
-          roughness={0.18}
-          metalness={0.2}
-          transparent
-          opacity={0.6}
-        />
-      </mesh>
-      {[-1.53, 0.1, 1.73].map((x) => (
-        <mesh key={x} position={[x, 1.97, -4.41]}>
-          <bevelBoxGeometry args={[0.045, 2.6, 0.075]} />
-          <Surface kind="brass" color="#9d805c" metalness={0.6} roughness={0.3} />
-        </mesh>
-      ))}
-      <mesh position={[0.1, 3.27, -4.41]}>
-        <bevelBoxGeometry args={[3.35, 0.05, 0.075]} />
-        <Surface kind="brass" color="#9d805c" metalness={0.6} roughness={0.3} />
-      </mesh>
+      <NorthWindow />
       <mesh position={[-6.005, 0.14, 0]}>
         <bevelBoxGeometry args={[0.065, 0.2, 8.95]} />
         <Surface kind="brass" color="#a98b63" roughness={0.4} metalness={0.22} />
@@ -773,7 +802,11 @@ function slabHalo() {
 }
 
 /** The stage: navy floor with a faint grid, and gold LED edges on the cutaway. */
-function RoomStage({ lobby }: { lobby: boolean }) {
+function RoomStage({ lobby, balcony = false }: { lobby: boolean; balcony?: boolean }) {
+  // The penthouse balcony carries the lit edge out to its front.
+  const front = balcony ? 6.11 : 4.61;
+  const depth = front + 4.61;
+  const mid = (front - 4.61) / 2;
   const strip = (props: { position: [number, number, number]; size: [number, number, number] }) => (
     <mesh position={props.position} raycast={() => null}>
       <boxGeometry args={props.size} />
@@ -783,12 +816,12 @@ function RoomStage({ lobby }: { lobby: boolean }) {
   return (
     <group>
       {/* Slab edge: a lit band around the floor plate and a halo on the ground. */}
-      {strip({ position: [0, -0.012, 4.61], size: [13.04, 0.022, 0.022] })}
+      {strip({ position: [0, -0.012, front], size: [13.04, 0.022, 0.022] })}
       {strip({ position: [0, -0.012, -4.61], size: [13.04, 0.022, 0.022] })}
-      {strip({ position: [6.51, -0.012, 0], size: [0.022, 0.022, 9.24] })}
-      {strip({ position: [-6.51, -0.012, 0], size: [0.022, 0.022, 9.24] })}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.255, 0]} raycast={() => null}>
-        <planeGeometry args={[15.4, 11.1]} />
+      {strip({ position: [6.51, -0.012, mid], size: [0.022, 0.022, depth + 0.02] })}
+      {strip({ position: [-6.51, -0.012, mid], size: [0.022, 0.022, depth + 0.02] })}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.255, mid]} raycast={() => null}>
+        <planeGeometry args={[15.4, depth + 1.88]} />
         <meshBasicMaterial map={slabHalo()} transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
       </mesh>
       {/* Wall tops catch a line of light too. */}
@@ -862,8 +895,10 @@ function InteriorRoom({
   // the old per-floor canvas did, but keeps the GPU context, compiled shaders
   // and uploaded textures.
   useEffect(() => {
-    desiredTarget.current.set(0, 1.12, 0);
+    const home = floor.id === 5 ? 0.8 : 0;
+    desiredTarget.current.set(0, 1.12, home);
     desiredCamera.current.set(9.5, 10.5, 11.5).multiplyScalar(isMobile ? 2.05 : 1.08);
+    desiredCamera.current.z += home;
     const c = controls.current;
     if (c) {
       c.target.copy(desiredTarget.current);
@@ -899,7 +934,8 @@ function InteriorRoom({
 
     const [x, y, z] = focusPoint(feature.id);
     desiredTarget.current.set(x, y, z);
-    desiredCamera.current.set(x + 3.6, y + 2.1, z + 4.5);
+    // Close in from the open corner, high enough to look over the partitions.
+    desiredCamera.current.set(x + 4.2, y + 4.8, z + 5.2);
     isAnimatingCamera.current = true;
     invalidate();
   };
@@ -962,6 +998,7 @@ function InteriorRoom({
               <>
                 <PenthouseKitchen />
                 <TerraceGlazing />
+                <PenthouseBalcony />
               </>
             ) : (
               <>
@@ -988,7 +1025,7 @@ function InteriorRoom({
           onSelect={focusFeature}
         />
       ))}
-      <RoomStage lobby={isLobby} />
+      <RoomStage lobby={isLobby} balcony={floor.id === 5} />
       <Hotspots features={features} activeFeature={selectedFeature} onSelect={focusFeature} />
       <StaticShadowMap />
       <StaticContactShadows
@@ -1006,14 +1043,33 @@ function InteriorRoom({
         enableDamping
         dampingFactor={0.075}
         minDistance={4.5}
-        maxDistance={40}
-        minPolarAngle={0.02}
-        maxPolarAngle={Math.PI - 0.02}
+        maxDistance={isMobile ? 40 : 27}
+        // Orbit only over the open (cut-away) sides and stay above the floor,
+        // so the solid walls never end up between the camera and the room.
+        minPolarAngle={0.12}
+        maxPolarAngle={1.22}
+        minAzimuthAngle={-0.2}
+        maxAzimuthAngle={1.75}
         target={[0, 1.12, 0]}
         rotateSpeed={0.58}
         panSpeed={0.62}
         onStart={() => {
           isAnimatingCamera.current = false;
+        }}
+        onChange={(event) => {
+          // Keep panning inside the floor plate so the room never drifts off.
+          const t = event?.target.target;
+          if (!t) return;
+          const cx = THREE.MathUtils.clamp(t.x, -5.5, 5.5);
+          const cy = THREE.MathUtils.clamp(t.y, 0, 2.6);
+          const cz = THREE.MathUtils.clamp(t.z, -4, 5.2);
+          if (cx !== t.x || cy !== t.y || cz !== t.z) {
+            const dx = cx - t.x;
+            const dy = cy - t.y;
+            const dz = cz - t.z;
+            t.set(cx, cy, cz);
+            event.target.object.position.add(new THREE.Vector3(dx, dy, dz));
+          }
         }}
       />
     </>

@@ -249,7 +249,7 @@ export function PlacedBed({ mattressWidth }: { mattressWidth: number }) {
   );
 }
 
-function useDuskTexture() {
+export function useDuskTexture() {
   return useMemo(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 512;

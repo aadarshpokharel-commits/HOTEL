@@ -461,22 +461,7 @@ export function PenthouseTerrace() {
       <SunLounger position={[4.28, 0.012, 2.75]} />
       <OliveTree position={[3.75, 0.012, 4.1]} />
       <Model name="plant" position={[5.55, 0.012, 0.95 + 0.05]} scale={0.8} />
-      {/* Glass balustrade along the terrace edges. */}
-      {[
-        { p: [PLATE.x1 - 0.02, 0.5, (TERRACE.z0 + PLATE.z1) / 2], s: [0.012, 1.0, PLATE.z1 - TERRACE.z0] },
-        { p: [(TERRACE.x0 + PLATE.x1) / 2, 0.5, PLATE.z1 - 0.02], s: [PLATE.x1 - TERRACE.x0, 1.0, 0.012] },
-      ].map(({ p, s }, i) => (
-        <group key={i}>
-          <mesh position={p as [number, number, number]} raycast={noRaycast}>
-            <boxGeometry args={s as [number, number, number]} />
-            <meshPhysicalMaterial color="#dfe8e6" roughness={0.03} transparent opacity={0.14} envMapIntensity={1.6} depthWrite={false} />
-          </mesh>
-          <mesh position={[p[0], 1.01, p[2]]} raycast={noRaycast}>
-            <boxGeometry args={[Math.max(s[0], 0.04), 0.025, Math.max(s[2], 0.04)]} />
-            <Surface kind="brass" color="#b8925c" roughness={0.3} metalness={0.9} />
-          </mesh>
-        </group>
-      ))}
+      {/* The terrace opens onto the balcony; its balustrade is drawn there. */}
       {/* Brass lantern by the loungers. */}
       <group position={[3.15 + 0.15, 0.012, 1.25]}>
         <mesh position={[0, 0.3, 0]} castShadow raycast={noRaycast}>
@@ -488,6 +473,163 @@ export function PenthouseTerrace() {
           <meshStandardMaterial color="#fff1d6" emissive="#ffb86a" emissiveIntensity={2.5} />
         </mesh>
       </group>
+    </group>
+  );
+}
+
+// The cantilevered balcony along the front of the penthouse, as on the
+// building's top floor: a travertine deck, frameless glass balustrade with a
+// brass handrail, clipped box in stone planters and a pair of loungers.
+const BALCONY = { x0: -6.5, x1: 6.5, z0: 4.6, z1: 6.1, rail: 6.07, side: 6.15 };
+
+function GlassRail({ from, to }: { from: [number, number]; to: [number, number] }) {
+  const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+  const angle = Math.atan2(-(to[1] - from[1]), to[0] - from[0]);
+  const posts = Math.max(1, Math.round(length / 1.4));
+  return (
+    <group position={[(from[0] + to[0]) / 2, 0, (from[1] + to[1]) / 2]} rotation={[0, angle, 0]}>
+      <mesh position={[0, 0.53, 0]} raycast={noRaycast}>
+        <boxGeometry args={[length, 0.98, 0.014]} />
+        <meshPhysicalMaterial color="#dfe8e6" roughness={0.03} transparent opacity={0.16} envMapIntensity={1.6} depthWrite={false} />
+      </mesh>
+      {/* Brass handrail and a dark base shoe. */}
+      <mesh position={[0, 1.04, 0]} rotation={[0, 0, Math.PI / 2]} castShadow raycast={noRaycast}>
+        <cylinderGeometry args={[0.024, 0.024, length + 0.03, 16]} />
+        <Surface kind="brass" color="#c49a5e" roughness={0.26} metalness={0.95} />
+      </mesh>
+      <mesh position={[0, 0.04, 0]} castShadow raycast={noRaycast}>
+        <boxGeometry args={[length, 0.08, 0.06]} />
+        <meshStandardMaterial color="#2c2824" roughness={0.5} metalness={0.5} />
+      </mesh>
+      {Array.from({ length: posts + 1 }, (_, i) => (
+        <mesh key={i} position={[-length / 2 + (length / posts) * i, 0.52, 0]} castShadow raycast={noRaycast}>
+          <boxGeometry args={[0.03, 1.02, 0.04]} />
+          <Surface kind="brass" color="#b8925c" roughness={0.3} metalness={0.9} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function Planter({ position, length }: { position: [number, number, number]; length: number }) {
+  const balls = Math.max(2, Math.round(length / 0.42));
+  return (
+    <group position={position}>
+      <RoundedBox args={[length, 0.46, 0.42]} radius={0.015} smoothness={2} position={[0, 0.23, 0]} castShadow receiveShadow>
+        <Surface kind="travertine" color="#d8cbb4" roughness={0.6} />
+      </RoundedBox>
+      <mesh position={[0, 0.455, 0]} raycast={noRaycast}>
+        <boxGeometry args={[length - 0.06, 0.01, 0.36]} />
+        <meshStandardMaterial color="#3e3326" roughness={1} />
+      </mesh>
+      {Array.from({ length: balls }, (_, i) => (
+        <mesh key={i} position={[-length / 2 + (length / balls) * (i + 0.5), 0.6, 0]} scale={[1, 0.88, 1]} castShadow raycast={noRaycast}>
+          <sphereGeometry args={[0.2 + (i % 2) * 0.02, 14, 12]} />
+          <Surface kind="foliage" color={i % 2 ? "#6f7d5f" : "#7d8c69"} roughness={0.9} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function BistroSet({ position }: { position: [number, number, number] }) {
+  const teak = <Surface kind="oak" color="#9a7656" roughness={0.7} />;
+  return (
+    <group position={position}>
+      <mesh position={[0, 0.36, 0]} castShadow raycast={noRaycast}>
+        <cylinderGeometry args={[0.03, 0.03, 0.7, 12]} />
+        <Surface kind="brass" color="#4e3e2e" roughness={0.4} metalness={0.8} />
+      </mesh>
+      <mesh position={[0, 0.02, 0]} raycast={noRaycast}>
+        <cylinderGeometry args={[0.2, 0.22, 0.03, 24]} />
+        <Surface kind="brass" color="#4e3e2e" roughness={0.4} metalness={0.8} />
+      </mesh>
+      <mesh position={[0, 0.73, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.34, 0.34, 0.035, 40]} />
+        <Surface kind="marble" color="#ece5d9" roughness={0.2} />
+      </mesh>
+      <Model name="vaseRound" position={[0.06, 0.748, 0]} scale={0.6} castShadow={false} />
+      {[-1, 1].map((side) => (
+        <group key={side} position={[side * 0.58, 0, 0]} rotation={[0, side * -Math.PI / 2, 0]}>
+          {[[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]].map(([x, z]) => (
+            <mesh key={`${x}${z}`} position={[x, 0.22, z]} castShadow raycast={noRaycast}>
+              <boxGeometry args={[0.035, 0.44, 0.035]} />
+              {teak}
+            </mesh>
+          ))}
+          <RoundedBox args={[0.46, 0.05, 0.46]} radius={0.01} smoothness={2} position={[0, 0.45, 0]} castShadow>
+            {teak}
+          </RoundedBox>
+          <RoundedBox args={[0.42, 0.07, 0.42]} radius={0.03} smoothness={3} position={[0, 0.5, 0]} castShadow>
+            <Surface kind="fabric" color="#efe9de" roughness={0.98} />
+          </RoundedBox>
+          <RoundedBox args={[0.46, 0.4, 0.04]} radius={0.01} smoothness={2} position={[0, 0.7, -0.22]} rotation={[-0.12, 0, 0]} castShadow>
+            {teak}
+          </RoundedBox>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function Lantern({ position }: { position: [number, number, number] }) {
+  return (
+    <group position={position}>
+      <mesh position={[0, 0.25, 0]} castShadow raycast={noRaycast}>
+        <cylinderGeometry args={[0.11, 0.11, 0.42, 6, 1, true]} />
+        <Surface kind="brass" color="#b8925c" roughness={0.3} metalness={0.9} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh position={[0, 0.48, 0]} raycast={noRaycast}>
+        <coneGeometry args={[0.13, 0.08, 6]} />
+        <Surface kind="brass" color="#b8925c" roughness={0.3} metalness={0.9} />
+      </mesh>
+      <mesh position={[0, 0.22, 0]} raycast={noRaycast}>
+        <cylinderGeometry args={[0.028, 0.028, 0.12, 12]} />
+        <meshStandardMaterial color="#fff1d6" emissive="#ffb86a" emissiveIntensity={2.5} />
+      </mesh>
+    </group>
+  );
+}
+
+export function PenthouseBalcony() {
+  const { x0, x1, z0, z1, rail, side } = BALCONY;
+  const depth = z1 - z0;
+  const cz = (z0 + z1) / 2;
+  return (
+    <group>
+      {/* Cantilevered slab: oak edge to match the floor plate, travertine deck. */}
+      <mesh position={[0, -0.13, cz]} castShadow receiveShadow raycast={noRaycast}>
+        <boxGeometry args={[x1 - x0, 0.25, depth]} />
+        <Surface kind="oak" color="#927a5a" roughness={0.78} />
+      </mesh>
+      <mesh position={[0, 0.004, cz]} receiveShadow raycast={noRaycast}>
+        <boxGeometry args={[side * 2, 0.012, depth - 0.02]} />
+        <Surface kind="travertine" color="#ded2bd" roughness={0.5} />
+      </mesh>
+      {/* Brass threshold where the living floor meets the balcony. */}
+      <mesh position={[(x0 + TERRACE.x0) / 2 + 0.17, 0.012, z0 - 0.04]} raycast={noRaycast}>
+        <boxGeometry args={[TERRACE.x0 - x0 - 0.35, 0.01, 0.04]} />
+        <Surface kind="brass" color="#b8925c" roughness={0.3} metalness={0.9} />
+      </mesh>
+
+      {/* One continuous balustrade: terrace side, balcony front, west end. */}
+      <GlassRail from={[side, 1.15]} to={[side, rail]} />
+      <GlassRail from={[-side, rail]} to={[side, rail]} />
+      <GlassRail from={[-side, PLATE.z1]} to={[-side, rail]} />
+
+      <Planter position={[-5.2, 0.012, rail - 0.3]} length={1.6} />
+      <Planter position={[0, 0.012, rail - 0.3]} length={1.0} />
+      <Planter position={[2.2, 0.012, rail - 0.3]} length={1.3} />
+      {/* Loungers run along the rail. */}
+      {[-4.0, -1.9].map((x) => (
+        <group key={x} position={[x, 0, 5.2]} rotation={[0, -Math.PI / 2, 0]}>
+          <SunLounger position={[0, 0.012, 0]} />
+        </group>
+      ))}
+      <BistroSet position={[0.95, 0.012, 5.25]} />
+      <Lantern position={[-5.85, 0.012, 5.2]} />
+      <Lantern position={[-1.25, 0.012, 5.7]} />
+      <Lantern position={[3.25, 0.012, 5.7]} />
     </group>
   );
 }
