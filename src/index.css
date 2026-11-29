@@ -3279,3 +3279,77 @@ a:focus-visible {
   letter-spacing: 0.18em;
   text-transform: uppercase;
 }
+
+/* Book now, top right of the room view. */
+.room-book {
+  position: absolute;
+  z-index: 6;
+  top: clamp(16px, 3vh, 28px);
+  right: clamp(16px, 3vw, 52px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px 10px 16px;
+  border: 1px solid #f0c27e;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f3cd8c, #d9a35a);
+  box-shadow: 0 0 22px rgba(240, 176, 96, 0.35), 0 10px 24px rgba(0, 0, 0, 0.35);
+  color: #1b1626;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  transition: transform 200ms ease, box-shadow 200ms ease;
+}
+
+.room-book:hover,
+.room-book:focus-visible {
+  box-shadow: 0 0 30px rgba(255, 196, 110, 0.6), 0 10px 24px rgba(0, 0, 0, 0.35);
+  transform: translateY(-1px);
+  outline: none;
+}
+
+@media (max-width: 640px) {
+  .room-book {
+    top: 12px;
+    right: 12px;
+    padding: 9px 16px 9px 13px;
+  }
+}
+
+/* ---- Persistent 3D stage ---------------------------------------------------
+   The room canvas lives in its own layer under the room UI and is kept after
+   the first visit: hidden (and idle, as it only renders on demand) while the
+   building is shown, faded back in when a floor is opened. */
+.interior-stage {
+  position: absolute;
+  inset: 0;
+  background: #0d1424;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 650ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 650ms;
+}
+
+.interior-stage.is-shown {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 650ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s;
+}
+
+.interior-stage .interior-scene {
+  z-index: 0;
+  isolation: isolate;
+}
+
+/* The room UI sits over the stage and lets drags through to the canvas. */
+.interior-view {
+  background: transparent;
+  pointer-events: none;
+}
+
+.interior-view > * {
+  pointer-events: auto;
+}
+
+.interior-view > .interior-vignette {
+  pointer-events: none;
+}

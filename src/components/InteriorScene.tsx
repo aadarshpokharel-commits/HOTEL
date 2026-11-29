@@ -66,7 +66,18 @@ type InteriorSceneProps = {
   floor: HotelFloor;
   resetSignal: number;
   onFeatureSelect: (feature: InteriorFeature) => void;
+  /** False while the stage is hidden behind the building view. */
+  active?: boolean;
 };
+
+/** Redraws as soon as the stage is shown again (it renders only on demand). */
+function WakeOnShow({ active }: { active: boolean }) {
+  const invalidate = useThree((state) => state.invalidate);
+  useEffect(() => {
+    if (active) invalidate();
+  }, [active, invalidate]);
+  return null;
+}
 
 const FEATURES: Record<number, InteriorFeature[]> = {
   0: [
@@ -1043,7 +1054,9 @@ function InteriorRoom({
         enableDamping
         dampingFactor={0.075}
         minDistance={4.5}
-        maxDistance={isMobile ? 40 : 27}
+        // Zoom out only a little past the opening view (distance ≈ 19.7 on
+        // desktop, 37.3 on phones), so the room always fills the stage.
+        maxDistance={isMobile ? 39.5 : 21.5}
         // Orbit only over the open (cut-away) sides and stay above the floor,
         // so the solid walls never end up between the camera and the room.
         minPolarAngle={0.12}
@@ -1080,6 +1093,7 @@ export default function InteriorScene({
   floor,
   resetSignal,
   onFeatureSelect,
+  active = true,
 }: InteriorSceneProps) {
   const [selectedFeature, setSelectedFeature] = useState<string | null>(null);
 
@@ -1110,6 +1124,7 @@ export default function InteriorScene({
         }
       }}
     >
+      <WakeOnShow active={active} />
       <SurfaceUVs />
       <InteriorFraming />
       <InteriorRoom

@@ -23,7 +23,7 @@ import {
   UtensilsCrossed,
   type LucideIcon,
 } from "lucide-react";
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import type { InteriorFeature } from "./components/InteriorScene";
 
 // The 3D room (three.js and its helpers) is only needed once a floor is
@@ -35,6 +35,12 @@ function loadInterior() {
   return interiorModule;
 }
 const InteriorScene = lazy(loadInterior);
+
+/** Fetch the room code and warm its models, textures and surfaces. */
+function warmInterior() {
+  void loadInterior();
+  void import("./three/prewarm").then((module) => module.prewarmInterior());
+}
 import HotelHero, { type TimeOfDay } from "./components/HotelHero";
 
 const TIME_KEY = "aurelia:time-of-day";
@@ -216,18 +222,21 @@ function FloorRail({
   );
 }
 
+type FeatureHandler = MutableRefObject<((feature: InteriorFeature) => void) | null>;
+
 function InteriorView({
   floor,
   onSelectFloor,
   onBack,
-  resetSignal,
   onResetScene,
+  featureHandler,
 }: {
   floor: HotelFloor;
   onSelectFloor: (floorId: number) => void;
   onBack: () => void;
-  resetSignal: number;
   onResetScene: () => void;
+  /** The persistent 3D stage reports tapped markers through this. */
+  featureHandler: FeatureHandler;
 }) {
   const [selectedFeature, setSelectedFeature] = useState<InteriorFeature | null>(null);
   const [panel, setPanel] = useState<"floors" | "info" | null>(null);
@@ -250,6 +259,16 @@ function InteriorView({
     return () => window.removeEventListener("keydown", key);
   }, []);
 
+  useEffect(() => {
+    featureHandler.current = (feature) => {
+      setSelectedFeature(feature);
+      setPanel(null);
+    };
+    return () => {
+      featureHandler.current = null;
+    };
+  }, [featureHandler]);
+
   const toggle = (next: "floors" | "info") => setPanel((current) => (current === next ? null : next));
 
   return (
@@ -260,24 +279,28 @@ function InteriorView({
       exit={{ opacity: 0, scale: 1.025 }}
       transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
     >
-      <div className="interior-scene">
-        <Suspense fallback={<div className="interior-loading" role="status">Preparing the room…</div>}>
-        <InteriorScene
-          floor={floor}
-          resetSignal={resetSignal}
-          onFeatureSelect={(feature) => {
-            setSelectedFeature(feature);
-            setPanel(null);
-          }}
-        />
-        </Suspense>
-      </div>
       <div className="interior-vignette" />
 
       <button className="room-back" type="button" onClick={onBack} aria-label="Back to the building">
         <ArrowLeft size={15} strokeWidth={1.8} />
         <span>Building</span>
       </button>
+
+      {/* Book now: opens this floor's rate and booking details. */}
+      {floor.rate && (
+        <button
+          className="room-book"
+          type="button"
+          onClick={() => {
+            setSelectedFeature(null);
+            setPanel("info");
+          }}
+          aria-label={`Book ${floor.name}`}
+        >
+          <CalendarDays size={15} strokeWidth={1.7} />
+          <span>Book now</span>
+        </button>
+      )}
 
       {/* Right-hand tools: floors, details, reset view. */}
       <div className="room-tools" role="toolbar" aria-label="Room view tools">
@@ -438,6 +461,14 @@ export default function App() {
   const [timeOfDay, setTimeOfDay] = useTimeOfDay();
   const [warmOtherTime, setWarmOtherTime] = useState(false);
   const enterTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const featureHandler = useRef<((feature: InteriorFeature) => void) | null>(null);
+  // The 3D stage stays mounted (paused and hidden) after the first visit, so
+  // reopening any floor reuses its GPU context, shaders and textures.
+  const [stageFloor, setStageFloor] = useState<number | null>(null);
+  useEffect(() => {
+    if (activeFloor !== null) setStageFloor(activeFloor);
+  }, [activeFloor]);
+  const shownStageFloor = activeFloor ?? stageFloor;
   const currentFloor = floors.find((floor) => floor.id === activeFloor) ?? floors[0];
   const previewFloor = floors.find(
     (floor) => floor.id === (selectedFloor ?? hoveredFloor),
@@ -453,19 +484,20 @@ export default function App() {
   // Warm the 3D room: as soon as a floor is hovered, or after the landing
   // page has settled.
   useEffect(() => {
-    if (hoveredFloor !== null) void loadInterior();
+    if (hoveredFloor !== null) warmInterior();
   }, [hoveredFloor]);
   useEffect(() => {
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
     const start = () => {
-      if (w.requestIdleCallback) w.requestIdleCallback(() => void loadInterior(), { timeout: 4000 });
-      else void loadInterior();
+      if (w.requestIdleCallback) w.requestIdleCallback(warmInterior, { timeout: 4000 });
+      else warmInterior();
     };
     const timer = window.setTimeout(start, 2500);
     return () => window.clearTimeout(timer);
   }, []);
 
   const exploreFloor = useCallback((floorId: number) => {
+    warmInterior();
     const alreadyExploringInterior = activeFloor !== null;
     setSelectedFloor(floorId);
     setHoveredFloor(null);
@@ -528,12 +560,6 @@ export default function App() {
           >
             About
           </button>
-          <button type="button" className="top-nav-link" onClick={() => exploreFloor(2)}>
-            Rooms
-          </button>
-          <button type="button" className="top-nav-link" onClick={() => exploreFloor(1)}>
-            Dining
-          </button>
           {/* No gallery page yet: inert, like Book now, until it is connected. */}
           <button type="button" className="top-nav-link">
             Gallery
@@ -549,15 +575,31 @@ export default function App() {
       </header>
 
       <main className="experience" id="explore">
-        <AnimatePresence mode="wait">
+        {/* The two views crossfade: the room starts building while the
+            building view fades, rather than waiting for it to finish. */}
+        {shownStageFloor !== null && (
+          <div className={`interior-stage${activeFloor !== null ? " is-shown" : ""}`} aria-hidden={activeFloor === null}>
+            <div className="interior-scene">
+              <Suspense fallback={<div className="interior-loading" role="status">Preparing the room…</div>}>
+                <InteriorScene
+                  floor={floors.find((floor) => floor.id === shownStageFloor) ?? floors[0]}
+                  resetSignal={resetSignal}
+                  onFeatureSelect={(feature) => featureHandler.current?.(feature)}
+                  active={activeFloor !== null}
+                />
+              </Suspense>
+            </div>
+          </div>
+        )}
+        <AnimatePresence>
           {activeFloor !== null ? (
             <InteriorView
               key="interior"
               floor={currentFloor}
               onSelectFloor={exploreFloor}
               onBack={returnToBuilding}
-              resetSignal={resetSignal}
               onResetScene={() => setResetSignal((current) => current + 1)}
+              featureHandler={featureHandler}
             />
           ) : (
             <motion.div
