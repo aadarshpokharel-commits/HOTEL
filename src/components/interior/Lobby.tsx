@@ -8,6 +8,7 @@ import { PBRMaterial } from "../../three/pbr";
 import { pillowGeometry } from "../../three/softGeometry";
 import { Surface } from "../../three/Surface";
 import { BedsideLamp } from "./Bedroom";
+import { useDisposable } from "../../three/disposable";
 
 // Ground-floor reception and lobby, at real dimensions (metres). The room is
 // 12.1 × 8.9 m inside, open to the south (camera side):
@@ -250,7 +251,7 @@ export function ModernSofa({
   cushion?: string;
   accents?: [string, string];
 }) {
-  const pillow = useMemo(() => {
+  const pillow = useDisposable(() => {
     const g = pillowGeometry(0.5, 0.15, 0.5, 4);
     g.userData.boxUV = true;
     return g;
@@ -299,7 +300,7 @@ export function ModernSofa({
 }
 
 export function CoffeeTable({ position }: { position: [number, number, number] }) {
-  const base = useMemo(() => {
+  const base = useDisposable(() => {
     const profile = [[0, 0], [0.3, 0], [0.31, 0.02], [0.24, 0.06], [0.2, 0.2], [0.22, 0.33], [0.26, 0.37], [0, 0.37]].map(
       ([x, y]) => new THREE.Vector2(x, y),
     );

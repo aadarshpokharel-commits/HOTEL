@@ -23,8 +23,18 @@ import {
   UtensilsCrossed,
   type LucideIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import InteriorScene, { type InteriorFeature } from "./components/InteriorScene";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import type { InteriorFeature } from "./components/InteriorScene";
+
+// The 3D room (three.js and its helpers) is only needed once a floor is
+// opened, so it is split out of the landing page's bundle and fetched on
+// demand: when the visitor hovers a floor, or quietly once the page is idle.
+let interiorModule: Promise<typeof import("./components/InteriorScene")> | null = null;
+function loadInterior() {
+  interiorModule ??= import("./components/InteriorScene");
+  return interiorModule;
+}
+const InteriorScene = lazy(loadInterior);
 import HotelHero, { type TimeOfDay } from "./components/HotelHero";
 
 const TIME_KEY = "aurelia:time-of-day";
@@ -53,7 +63,7 @@ function useTimeOfDay() {
 }
 
 /** Sun / moon switch with a sliding thumb. */
-function TimeToggle({ time, onChange }: { time: TimeOfDay; onChange: (time: TimeOfDay) => void }) {
+function TimeToggle({ time, onChange, onApproach }: { time: TimeOfDay; onChange: (time: TimeOfDay) => void; onApproach?: () => void }) {
   const night = time === "night";
   return (
     <button
@@ -64,6 +74,8 @@ function TimeToggle({ time, onChange }: { time: TimeOfDay; onChange: (time: Time
       title={night ? "Switch to day" : "Switch to night"}
       className={`time-toggle is-${time}`}
       onClick={() => onChange(night ? "day" : "night")}
+      onPointerEnter={onApproach}
+      onFocus={onApproach}
     >
       <span className="time-toggle-thumb" aria-hidden="true" />
       <span className="time-toggle-option time-toggle-option--day" aria-hidden="true">
@@ -249,6 +261,7 @@ function InteriorView({
       transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
     >
       <div className="interior-scene">
+        <Suspense fallback={<div className="interior-loading" role="status">Preparing the room…</div>}>
         <InteriorScene
           floor={floor}
           resetSignal={resetSignal}
@@ -257,6 +270,7 @@ function InteriorView({
             setPanel(null);
           }}
         />
+        </Suspense>
       </div>
       <div className="interior-vignette" />
 
@@ -422,6 +436,7 @@ export default function App() {
   const [showAbout, setShowAbout] = useState(false);
   const sceneLayout = useSceneLayout();
   const [timeOfDay, setTimeOfDay] = useTimeOfDay();
+  const [warmOtherTime, setWarmOtherTime] = useState(false);
   const enterTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const currentFloor = floors.find((floor) => floor.id === activeFloor) ?? floors[0];
   const previewFloor = floors.find(
@@ -434,6 +449,21 @@ export default function App() {
     },
     [],
   );
+
+  // Warm the 3D room: as soon as a floor is hovered, or after the landing
+  // page has settled.
+  useEffect(() => {
+    if (hoveredFloor !== null) void loadInterior();
+  }, [hoveredFloor]);
+  useEffect(() => {
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+    const start = () => {
+      if (w.requestIdleCallback) w.requestIdleCallback(() => void loadInterior(), { timeout: 4000 });
+      else void loadInterior();
+    };
+    const timer = window.setTimeout(start, 2500);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const exploreFloor = useCallback((floorId: number) => {
     const alreadyExploringInterior = activeFloor !== null;
@@ -510,7 +540,7 @@ export default function App() {
           </button>
         </nav>
         <div className="header-actions">
-        <TimeToggle time={timeOfDay} onChange={setTimeOfDay} />
+        <TimeToggle time={timeOfDay} onChange={setTimeOfDay} onApproach={() => setWarmOtherTime(true)} />
         <button className="header-note" type="button" onClick={() => exploreFloor(2)}>
           <CalendarDays size={13} strokeWidth={1.5} />
           <span>Book a Stay</span>
@@ -542,6 +572,7 @@ export default function App() {
                 floors={floors}
                 layout={sceneLayout}
                 time={timeOfDay}
+                prefetchOther={warmOtherTime}
                 selectedFloor={selectedFloor}
                 hoveredFloor={hoveredFloor}
                 onHover={isEntering ? () => undefined : setHoveredFloor}

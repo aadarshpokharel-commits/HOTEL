@@ -1,11 +1,12 @@
 import { RoundedBox } from "@react-three/drei";
-import { useMemo, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import * as THREE from "three";
 import { useAbstractArt } from "../../three/artwork";
 import { Model } from "../../three/assets";
 import { PBRMaterial } from "../../three/pbr";
 import { curtainGeometry, drapeGeometry, pillowGeometry } from "../../three/softGeometry";
 import { Surface } from "../../three/Surface";
+import { useDisposable } from "../../three/disposable";
 
 // Residence bedroom, laid out to real hotel dimensions (metres):
 //   west wall   — upholstered headboard on a walnut wall panel, king/queen bed,
@@ -40,7 +41,7 @@ function markDrape(geometry: THREE.BufferGeometry) {
 }
 
 export function BedsideLamp({ position, scale = 1, light = true }: { position: [number, number, number]; scale?: number; light?: boolean }) {
-  const base = useMemo(() => {
+  const base = useDisposable(() => {
     const profile = [
       [0, 0], [0.055, 0], [0.062, 0.012], [0.085, 0.06], [0.098, 0.13], [0.09, 0.2],
       [0.062, 0.255], [0.03, 0.285], [0.02, 0.3], [0.02, 0.31], [0, 0.31],
@@ -117,29 +118,29 @@ export function LuxuryBed({ mattressWidth }: { mattressWidth: number }) {
   const mattressTop = 0.64;
   const duvetStart = 0.5;
 
-  const duvet = useMemo(
+  const duvet = useDisposable(
     () => markDrape(drapeGeometry({ width: W, length: L - duvetStart, top: mattressTop, sideDrop: 0.3, endDrop: 0.3, loft: 0.07, wrinkle: 0.007, seed: 3 })),
     [W, L],
   );
-  const turnDown = useMemo(
+  const turnDown = useDisposable(
     () => markDrape(drapeGeometry({ width: W + 0.02, length: 0.34, top: mattressTop + 0.075, sideDrop: 0.06, endDrop: 0, loft: 0.03, wrinkle: 0.004, seed: 7 })),
     [W],
   );
-  const throwBlanket = useMemo(
+  const throwBlanket = useDisposable(
     () => markDrape(drapeGeometry({ width: W + 0.04, length: 0.62, top: mattressTop + 0.08, sideDrop: 0.34, endDrop: 0, loft: 0.012, wrinkle: 0.005, seed: 11 })),
     [W],
   );
-  const sleeping = useMemo(() => {
+  const sleeping = useDisposable(() => {
     const g = pillowGeometry(0.72, 0.17, 0.5, 2);
     g.userData.boxUV = true;
     return g;
   }, []);
-  const euro = useMemo(() => {
+  const euro = useDisposable(() => {
     const g = pillowGeometry(0.64, 0.19, 0.64, 5);
     g.userData.boxUV = true;
     return g;
   }, []);
-  const accent = useMemo(() => {
+  const accent = useDisposable(() => {
     const g = pillowGeometry(0.52, 0.14, 0.32, 9);
     g.userData.boxUV = true;
     return g;
@@ -250,7 +251,7 @@ export function PlacedBed({ mattressWidth }: { mattressWidth: number }) {
 }
 
 export function useDuskTexture() {
-  return useMemo(() => {
+  return useDisposable(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 512;
     canvas.height = 512;
@@ -294,7 +295,7 @@ function Curtain({ position, width, height, pleats, sheer = false, seed = 1 }: {
   sheer?: boolean;
   seed?: number;
 }) {
-  const geometry = useMemo(() => curtainGeometry(width, height, pleats, sheer ? 0.05 : 0.08, seed), [width, height, pleats, sheer, seed]);
+  const geometry = useDisposable(() => curtainGeometry(width, height, pleats, sheer ? 0.05 : 0.08, seed), [width, height, pleats, sheer, seed]);
   return (
     <mesh geometry={geometry} position={position} castShadow={!sheer} receiveShadow raycast={noRaycast}>
       {sheer ? (

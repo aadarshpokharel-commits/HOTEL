@@ -8,6 +8,15 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          // React and Vite's preload helper are shared by the landing page and
+          // the lazily loaded 3D room. Pin them to their own chunk so the
+          // landing page never has to fetch the three.js chunks to get them.
+          if (
+            id.indexOf("vite/preload-helper") !== -1 ||
+            /\/node_modules\/(react|react-dom|scheduler)\//.test(id)
+          ) {
+            return "react";
+          }
           if (id.indexOf("/node_modules/three/") !== -1) return "three-core";
           if (
             id.indexOf("/node_modules/@react-three/") !== -1 ||

@@ -3267,3 +3267,15 @@ a:focus-visible {
   z-index: 0;
   isolation: isolate;
 }
+
+/* Shown for the moment the 3D room is still downloading. */
+.interior-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: rgba(240, 194, 126, 0.85);
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}

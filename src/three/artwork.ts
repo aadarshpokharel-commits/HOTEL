@@ -1,5 +1,6 @@
-import { useMemo } from "react";
+
 import * as THREE from "three";
+import { useDisposable } from "./disposable";
 
 // Original abstract paintings, painted procedurally onto a canvas: layered
 // colour washes with a single ink line, in the hotel's ochre/sage/ink palette.
@@ -41,7 +42,7 @@ const VARIANTS: { ground: string; washes: Wash[]; line: [number, number][] }[] =
 ];
 
 export function useAbstractArt(variant = 0, aspect = 2) {
-  return useMemo(() => {
+  return useDisposable(() => {
     const { ground, washes, line } = VARIANTS[variant % VARIANTS.length];
     const width = 768;
     const height = Math.round(width / aspect);

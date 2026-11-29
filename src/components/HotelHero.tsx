@@ -27,6 +27,10 @@ type Scene = {
   h: number;
   src: string;
   srcSet: string;
+  /** The same sizes as AVIF: about a third smaller at the same quality. */
+  avifSrcSet: string;
+  /** A small copy for the heavily blurred fill behind the photograph. */
+  backdrop: string;
   alt: string;
   /** Each storey in true perspective: a front face and a side face that meet at
    *  the corner pier; floor lines rise toward the corner above eye level and
@@ -45,6 +49,8 @@ const SCENES: Record<TimeOfDay, Scene> = {
     h: 768,
     src: "/images/aurelia-hotel-2560.webp",
     srcSet: "/images/aurelia-hotel-2560.webp 2560w, /images/aurelia-hotel-3840.webp 3840w",
+    avifSrcSet: "/images/aurelia-hotel-2560.avif 2560w, /images/aurelia-hotel-3840.avif 3840w",
+    backdrop: "/images/aurelia-hotel-640.webp",
     alt: "Aurelia Milano at sunset: a six-storey travertine hotel with every window lit, on a lamp-lit terrace above Milan, the cathedral glowing against a violet and orange sky.",
     storeys: {
       5: "766,241 766,198 852,190 852,142 935,106 1018,95 1100,100 1192,140 1182,152 1234,196 1234,238 1115,219",
@@ -71,6 +77,8 @@ const SCENES: Record<TimeOfDay, Scene> = {
     h: 768,
     src: "/images/aurelia-day-2560.webp",
     srcSet: "/images/aurelia-day-2560.webp 2560w, /images/aurelia-day-3840.webp 3840w",
+    avifSrcSet: "/images/aurelia-day-2560.avif 2560w, /images/aurelia-day-3840.avif 3840w",
+    backdrop: "/images/aurelia-day-640.webp",
     alt: "Aurelia Milano by day: a six-storey travertine hotel on a stone terrace above Milan, olive trees at the entrance, terracotta rooftops and the cathedral under a bright sky with summer clouds.",
     storeys: {
       5: "775,241 775,198 862,190 862,142 945,110 1030,94 1108,98 1205,138 1195,152 1245,196 1245,236 1128,219",
@@ -156,6 +164,7 @@ const label = (floor: HotelFloor) => (floor.id === 0 ? "G" : String(floor.id).pa
 function SceneLayer({
   time,
   active,
+  load,
   rect,
   frameSize,
   layout,
@@ -168,6 +177,8 @@ function SceneLayer({
 }: {
   time: TimeOfDay;
   active: boolean;
+  /** False until this photograph is wanted, so it costs nothing before then. */
+  load: boolean;
   rect: Rect;
   frameSize: { W: number; H: number };
   layout: Layout;
@@ -195,22 +206,28 @@ function SceneLayer({
   return (
     <div className={`hh-scene hh-scene--${time}${active ? " is-active" : ""}`} aria-hidden={!active}>
       {/* A soft, blurred extension of the photograph fills any gap. */}
-      {!covers && (
-        <div className="hh-backdrop" style={{ backgroundImage: `url(${s.src})` }} />
+      {!covers && load && (
+        <div className="hh-backdrop" style={{ backgroundImage: `url(${s.backdrop})` }} />
       )}
       <div className="hh-stage" style={stageStyle}>
         <div className="hh-inner">
-          <img
-            className="hh-photo"
-            src={s.src}
-            srcSet={s.srcSet}
-            sizes={`${Math.round(rect.width)}px`}
-            width={s.w}
-            height={s.h}
-            alt={active ? s.alt : ""}
-            draggable={false}
-            {...{ fetchpriority: active ? "high" : "low" }}
-          />
+          {load && (
+            <picture>
+              <source type="image/avif" srcSet={s.avifSrcSet} sizes={`${Math.round(rect.width)}px`} />
+              <img
+                className="hh-photo"
+                src={s.src}
+                srcSet={s.srcSet}
+                sizes={`${Math.round(rect.width)}px`}
+                width={s.w}
+                height={s.h}
+                alt={active ? s.alt : ""}
+                draggable={false}
+                decoding="async"
+                {...{ fetchpriority: active ? "high" : "low" }}
+              />
+            </picture>
+          )}
           <svg className="hh-overlay" viewBox={`0 0 ${s.w} ${s.h}`} preserveAspectRatio="none">
             <defs>
               <radialGradient id={`hh-lamp-${time}`}>
@@ -270,10 +287,13 @@ export default function HotelHero({
   hoveredFloor,
   onHover,
   onSelect,
+  prefetchOther = false,
 }: {
   floors: HotelFloor[];
   layout: Layout;
   time: TimeOfDay;
+  /** Start loading the other time of day now (e.g. the switch is hovered). */
+  prefetchOther?: boolean;
   selectedFloor: number | null;
   hoveredFloor: number | null;
   onHover: (floorId: number | null) => void;
@@ -285,6 +305,29 @@ export default function HotelHero({
   const lit = selectedFloor ?? hoveredFloor;
   const litFloor = floors.find((floor) => floor.id === lit) ?? null;
   const entering = selectedFloor !== null;
+
+  // Only the photograph on show is fetched at first; the other follows once
+  // the page has settled (or as soon as the day/night switch is approached),
+  // so the crossfade still finds it ready.
+  const [wanted, setWanted] = useState<Record<TimeOfDay, boolean>>(() => ({ day: time === "day", night: time === "night" }));
+  useEffect(() => {
+    setWanted((w) => (w[time] ? w : { ...w, [time]: true }));
+  }, [time]);
+  useEffect(() => {
+    if (prefetchOther) setWanted({ day: true, night: true });
+  }, [prefetchOther]);
+  useEffect(() => {
+    let timer = 0;
+    const later = () => {
+      timer = window.setTimeout(() => setWanted({ day: true, night: true }), 3000);
+    };
+    if (document.readyState === "complete") later();
+    else window.addEventListener("load", later, { once: true });
+    return () => {
+      window.removeEventListener("load", later);
+      window.clearTimeout(timer);
+    };
+  }, []);
 
   // Frame both photographs whenever the window (or layout) changes.
   useLayoutEffect(() => {
@@ -416,6 +459,7 @@ export default function HotelHero({
             key={t}
             time={t}
             active={time === t}
+            load={wanted[t]}
             rect={frames[t]}
             frameSize={{ W: frames.W, H: frames.H }}
             layout={layout}

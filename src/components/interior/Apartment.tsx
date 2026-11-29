@@ -8,6 +8,7 @@ import { PBRMaterial } from "../../three/pbr";
 import { Surface } from "../../three/Surface";
 import { BedsideLamp } from "./Bedroom";
 import { CoffeeTable, ModernSofa } from "./Lobby";
+import { useDisposable } from "../../three/disposable";
 
 // One-bedroom residence (floors 1–4), planned as a real apartment inside the
 // 12.1 × 8.9 m floor plate (metres; the camera looks in from the south-east):
@@ -140,7 +141,7 @@ function bathroomWalls(b: ArchBuilder) {
 // Bathroom and WC.
 
 function Basin({ position }: { position: [number, number, number] }) {
-  const geometry = useMemo(() => {
+  const geometry = useDisposable(() => {
     const outer = [[0, 0], [0.09, 0], [0.16, 0.03], [0.2, 0.1], [0.21, 0.14]];
     const inner = [[0.19, 0.14], [0.17, 0.08], [0.1, 0.03], [0, 0.025]];
     const g = new THREE.LatheGeometry([...outer, ...inner].map(([x, y]) => new THREE.Vector2(x, y)), 48);
@@ -175,7 +176,7 @@ function Spout({ position, rotationY = 0, reach = 0.16 }: { position: [number, n
 }
 
 function Bathtub({ position, length = 1.7, width = 0.8 }: { position: [number, number, number]; length?: number; width?: number }) {
-  const geometry = useMemo(() => {
+  const geometry = useDisposable(() => {
     // Closed profile: outer wall up to a rolled rim, then down the inside.
     const profile = [
       [0, 0], [0.4, 0], [0.43, 0.03], [0.47, 0.3], [0.5, 0.55], [0.5, 0.58], [0.47, 0.585],
@@ -317,7 +318,7 @@ export function Bathroom({ tub = true }: { tub?: boolean }) {
 }
 
 function WallHungWC({ position }: { position: [number, number, number] }) {
-  const bowl = useMemo(() => {
+  const bowl = useDisposable(() => {
     const profile = [[0, 0.06], [0.12, 0.05], [0.18, 0.12], [0.2, 0.3], [0.19, 0.38], [0.16, 0.39], [0.15, 0.3], [0.08, 0.18], [0, 0.17]].map(
       ([x, y]) => new THREE.Vector2(x, y),
     );

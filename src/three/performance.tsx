@@ -68,14 +68,17 @@ export function StaticShadowMap() {
 
 /**
  * drei's <ContactShadows> re-renders the whole scene every frame by default.
- * This renders it once, and again (by remounting) whenever content changes.
+ * This renders it once, and again whenever content changes. It re-renders
+ * rather than remounts: drei's frame counter restarts on every render, and its
+ * render targets (which it never disposes) are kept and reused, so nothing
+ * piles up on the GPU as floors change.
  */
 export function StaticContactShadows(props: ComponentProps<typeof ContactShadows>) {
   const [version, setVersion] = useState(0);
   useContentChange(() => setVersion((value) => value + 1));
   return (
     <group userData={{ [IGNORE]: true }}>
-      <ContactShadows key={version} frames={1} {...props} />
+      <ContactShadows frames={1} name={`contact-shadows-${version}`} {...props} />
     </group>
   );
 }

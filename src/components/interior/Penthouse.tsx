@@ -7,6 +7,7 @@ import { pillowGeometry } from "../../three/softGeometry";
 import { Surface } from "../../three/Surface";
 import { PLATE, TERRACE, WC, Flame } from "./Apartment";
 import { CoffeeTable } from "./Lobby";
+import { useDisposable } from "../../three/disposable";
 
 // The penthouse: one generous open plan in a warmer, more natural palette —
 // lime-washed walls, travertine floors, oatmeal bouclé, walnut and greenery.
@@ -54,7 +55,7 @@ function ringSector(r0: number, r1: number, a0: number, a1: number, y0: number, 
 
 function CurvedSofa({ center }: { center: [number, number, number] }) {
   const span = 0.6;
-  const parts = useMemo(() => {
+  const parts = useDisposable(() => {
     const seatCount = 4;
     const gap = 0.012;
     const seats = Array.from({ length: seatCount }, (_, i) => {
@@ -69,7 +70,7 @@ function CurvedSofa({ center }: { center: [number, number, number] }) {
       seats,
     };
   }, []);
-  const pillow = useMemo(() => {
+  const pillow = useDisposable(() => {
     const g = pillowGeometry(0.5, 0.15, 0.5, 8);
     g.userData.boxUV = true;
     return g;
