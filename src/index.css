@@ -2796,3 +2796,73 @@ a:focus-visible {
 .app-shell.is-landing.is-side .floor-rail {
   bottom: 8%;
 }
+
+/* ---- Interior view: a calmer layout on wide screens ---------------------- */
+@media (min-width: 901px) {
+  .interior-copy {
+    top: 24%;
+    width: min(360px, 28vw);
+  }
+
+  .interior-copy h1 {
+    margin: 16px 0 14px;
+    font-size: clamp(38px, 3.9vw, 60px);
+    line-height: 1;
+  }
+
+  .interior-description {
+    max-width: 320px;
+    font-size: 12.5px;
+    line-height: 1.75;
+  }
+
+  /* A slim floor list hugging the right edge. */
+  .interior-rail-wrap {
+    right: clamp(16px, 2.2vw, 36px);
+    transform: translateY(-50%);
+  }
+
+  .interior-view .floor-rail.floor-rail--compact {
+    width: 196px;
+  }
+
+  .interior-view .floor-rail--compact .rail-heading {
+    margin-bottom: 10px;
+    font-size: 10px;
+  }
+
+  .interior-view .floor-rail--compact .rail-list {
+    gap: 4px;
+  }
+
+  .interior-view .floor-rail--compact .rail-item {
+    min-height: 36px;
+    grid-template-columns: 42px 1fr 0 26px;
+    padding-right: 10px;
+    border-radius: 10px;
+  }
+
+  .interior-view .floor-rail--compact .rail-number {
+    width: 42px;
+    height: 16px;
+    font-size: 12px;
+  }
+
+  .interior-view .floor-rail--compact .rail-name {
+    padding-left: 12px;
+    font-size: 12.5px;
+  }
+
+  .interior-view .floor-rail--compact .rail-icon svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .interior-reset {
+    right: clamp(16px, 2.2vw, 36px);
+  }
+
+  .interior-image-credit {
+    right: clamp(16px, 2.2vw, 36px);
+  }
+}

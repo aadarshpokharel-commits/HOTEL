@@ -651,6 +651,25 @@ function FeatureObject({
   return null;
 }
 
+/**
+ * On wide screens the room is framed in the free space between the copy on
+ * the left and the floor list on the right, instead of under them.
+ */
+function InteriorFraming() {
+  const camera = useThree((state) => state.camera);
+  const size = useThree((state) => state.size);
+  const invalidate = useThree((state) => state.invalidate);
+  useEffect(() => {
+    if (!(camera instanceof THREE.PerspectiveCamera)) return;
+    const wide = size.width > 900 && size.width / size.height > 1.2;
+    if (wide) camera.setViewOffset(size.width, size.height, -size.width * 0.045, -size.height * 0.02, size.width, size.height);
+    else camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+    invalidate();
+  }, [camera, size.width, size.height, invalidate]);
+  return null;
+}
+
 function InteriorRoom({
   floor,
   resetSignal,
@@ -679,12 +698,12 @@ function InteriorRoom({
   const controls = useRef<OrbitControlsImpl | null>(null);
   const desiredTarget = useRef(new THREE.Vector3(0, 1.12, 0));
   const desiredCamera = useRef(
-    new THREE.Vector3(9.5, 10.5, 11.5).multiplyScalar(isMobile ? 1.45 : 1),
+    new THREE.Vector3(9.5, 10.5, 11.5).multiplyScalar(isMobile ? 1.45 : 1.22),
   );
   const isAnimatingCamera = useRef(true);
 
   useEffect(() => {
-    desiredCamera.current.set(9.5, 10.5, 11.5).multiplyScalar(isMobile ? 1.45 : 1);
+    desiredCamera.current.set(9.5, 10.5, 11.5).multiplyScalar(isMobile ? 1.45 : 1.22);
     isAnimatingCamera.current = true;
     invalidate();
   }, [isMobile, invalidate]);
@@ -694,7 +713,7 @@ function InteriorRoom({
   // and uploaded textures.
   useEffect(() => {
     desiredTarget.current.set(0, 1.12, 0);
-    desiredCamera.current.set(9.5, 10.5, 11.5).multiplyScalar(isMobile ? 1.45 : 1);
+    desiredCamera.current.set(9.5, 10.5, 11.5).multiplyScalar(isMobile ? 1.45 : 1.22);
     const c = controls.current;
     if (c) {
       c.target.copy(desiredTarget.current);
@@ -759,7 +778,7 @@ function InteriorRoom({
   return (
     <>
       <color attach="background" args={["#000000"]} />
-      <fog attach="fog" args={["#000000", isMobile ? 24 : 15, isMobile ? 48 : 28]} />
+      <fog attach="fog" args={["#000000", isMobile ? 24 : 24, isMobile ? 48 : 46]} />
       <ambientLight intensity={isMobile ? 1 : 0.72} color="#fff4df" />
       <hemisphereLight args={["#f2e7d2", "#625747", isMobile ? 1.2 : 0.9]} />
       <directionalLight
@@ -856,7 +875,7 @@ function InteriorRoom({
         enableDamping
         dampingFactor={0.075}
         minDistance={4.5}
-        maxDistance={isMobile ? 30 : 18}
+        maxDistance={30}
         minPolarAngle={0.02}
         maxPolarAngle={Math.PI - 0.02}
         target={[0, 1.12, 0]}
@@ -905,6 +924,7 @@ export default function InteriorScene({
       }}
     >
       <SurfaceUVs />
+      <InteriorFraming />
       <InteriorRoom
         floor={floor}
         resetSignal={resetSignal}
