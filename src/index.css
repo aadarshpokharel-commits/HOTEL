@@ -3353,3 +3353,32 @@ a:focus-visible {
 .interior-view > .interior-vignette {
   pointer-events: none;
 }
+
+/* ---- Phone header: brand, three links and the switch all fit ------------- */
+@media (max-width: 640px) {
+  .site-header {
+    gap: 12px;
+    padding: 0 4%;
+  }
+
+  .top-nav {
+    justify-content: center;
+    gap: 14px;
+    mask-image: none;
+  }
+
+  .top-nav-link {
+    font-size: 11.5px;
+  }
+
+  .time-toggle-option {
+    padding: 0 7px;
+  }
+}
+
+/* Very narrow phones: the monogram stands for the brand. */
+@media (max-width: 400px) {
+  .brand-copy {
+    display: none;
+  }
+}
