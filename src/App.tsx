@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   ArrowRight,
   BedDouble,
-  Box,
   CalendarDays,
   ChevronDown,
   Info,
@@ -42,6 +41,7 @@ function warmInterior() {
   void import("./three/prewarm").then((module) => module.prewarmInterior());
 }
 import HotelHero, { type TimeOfDay } from "./components/HotelHero";
+import Gallery from "./components/Gallery";
 
 const TIME_KEY = "aurelia:time-of-day";
 
@@ -302,18 +302,8 @@ function InteriorView({
         </button>
       )}
 
-      {/* Right-hand tools: floors, details, reset view. */}
+      {/* Right-hand tools: details about this floor. */}
       <div className="room-tools" role="toolbar" aria-label="Room view tools">
-        <button
-          type="button"
-          className={`room-tool${panel === "floors" ? " is-on" : ""}`}
-          onClick={() => toggle("floors")}
-          aria-label="Choose a floor"
-          aria-expanded={panel === "floors"}
-          title="Floors"
-        >
-          <Layers size={22} strokeWidth={1.5} />
-        </button>
         <button
           type="button"
           className={`room-tool${panel === "info" ? " is-on" : ""}`}
@@ -324,20 +314,22 @@ function InteriorView({
         >
           <Info size={22} strokeWidth={1.5} />
         </button>
-        <button
-          type="button"
-          className="room-tool"
-          onClick={() => {
-            setSelectedFeature(null);
-            setPanel(null);
-            onResetScene();
-          }}
-          aria-label="Reset view"
-          title="Reset view"
-        >
-          <Box size={22} strokeWidth={1.5} />
-        </button>
       </div>
+
+      {/* Reset the camera, bottom right. */}
+      <button
+        type="button"
+        className="room-tool room-reset"
+        onClick={() => {
+          setSelectedFeature(null);
+          setPanel(null);
+          onResetScene();
+        }}
+        aria-label="Reset view"
+        title="Reset view"
+      >
+        <RotateCcw size={22} strokeWidth={1.5} />
+      </button>
 
       {/* About this floor: story, rate and booking. */}
       <AnimatePresence>
@@ -457,6 +449,7 @@ export default function App() {
   const [isEntering, setIsEntering] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
   const [showAbout, setShowAbout] = useState(false);
+  const [showGallery, setShowGallery] = useState(false);
   const sceneLayout = useSceneLayout();
   const [timeOfDay, setTimeOfDay] = useTimeOfDay();
   const [warmOtherTime, setWarmOtherTime] = useState(false);
@@ -502,6 +495,7 @@ export default function App() {
     setSelectedFloor(floorId);
     setHoveredFloor(null);
     setShowAbout(false);
+    setShowGallery(false);
     setIsEntering(true);
     if (enterTimer.current) clearTimeout(enterTimer.current);
     const enter = () => {
@@ -530,6 +524,7 @@ export default function App() {
 
   const openAbout = () => {
     setShowAbout(true);
+    setShowGallery(false);
     setSelectedFloor(null);
     setHoveredFloor(null);
     setActiveFloor(null);
@@ -544,9 +539,10 @@ export default function App() {
         <nav className="top-nav" aria-label="Main navigation">
           <button
             type="button"
-            className={!showAbout ? "top-nav-link is-current" : "top-nav-link"}
+            className={!showAbout && !showGallery ? "top-nav-link is-current" : "top-nav-link"}
             onClick={() => {
               setShowAbout(false);
+              setShowGallery(false);
               setActiveFloor(null);
               resetCamera();
             }}
@@ -555,13 +551,19 @@ export default function App() {
           </button>
           <button
             type="button"
-            className={showAbout ? "top-nav-link is-current" : "top-nav-link"}
+            className={showAbout && !showGallery ? "top-nav-link is-current" : "top-nav-link"}
             onClick={openAbout}
           >
             About
           </button>
-          {/* No gallery page yet: inert, like Book now, until it is connected. */}
-          <button type="button" className="top-nav-link">
+          <button
+            type="button"
+            className={showGallery ? "top-nav-link is-current" : "top-nav-link"}
+            onClick={() => {
+              setShowGallery(true);
+              setShowAbout(false);
+            }}
+          >
             Gallery
           </button>
         </nav>
@@ -685,6 +687,7 @@ export default function App() {
             </motion.div>
           )}
         </AnimatePresence>
+        <AnimatePresence>{showGallery && <Gallery key="gallery" onClose={() => setShowGallery(false)} />}</AnimatePresence>
       </main>
       <footer className="site-footer">
         <span className="footer-brand">AURELIA MILANO</span>
